@@ -25,6 +25,8 @@ export function redirectToCleanUrl(req, res, next) {
 export function showPage(req, res, next) {
   const page = req.params.page ?? "index";
   if (!PAGES.has(page)) return next();
-  if (req.params.page === "index") return res.redirect(301, cleanUrl(page, req.originalUrl));
+  if (req.params.page === "index" || (req.path.length > 1 && req.path.endsWith("/"))) {
+    return res.redirect(301, cleanUrl(page, req.originalUrl));
+  }
   res.render(page);
 }

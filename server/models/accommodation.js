@@ -8,7 +8,7 @@ const SORT_ORDERS = {
 };
 
 export const PUBLIC_CONDITION =
-  "a.status = 'published' AND (a.provider_id IS NULL OR (pp.status = 'approved' AND pu.status = 'active'))";
+  "a.status = 'published' AND (a.provider_id IS NULL OR (pp.status = 'approved' AND pu.status = 'active' AND pu.role = 'provider'))";
 
 function buildWhere(filters) {
   const conditions = filters.includeHidden ? [] : [PUBLIC_CONDITION];
@@ -43,8 +43,8 @@ function buildWhere(filters) {
   }
   if (filters.search) {
     const pattern = "%" + escapeLike(filters.search) + "%";
-    conditions.push("(a.name LIKE ? OR d.name LIKE ? OR d.country LIKE ?)");
-    values.push(pattern, pattern, pattern);
+    conditions.push("(a.name LIKE ? OR d.name LIKE ? OR d.country LIKE ? OR a.type LIKE ?)");
+    values.push(pattern, pattern, pattern, escapeLike(filters.search) + "%");
   }
 
   const where = conditions.length > 0 ? "WHERE " + conditions.join(" AND ") : "";
@@ -151,7 +151,7 @@ export async function findPublicById(accId) {
   if (row.provider_id) {
     const [[ok]] = await db.execute(
       `SELECT COUNT(*) AS n FROM provider_profiles p JOIN users u ON u.user_id = p.user_id
-       WHERE p.user_id = ? AND p.status = 'approved' AND u.status = 'active'`, [row.provider_id]);
+       WHERE p.user_id = ? AND p.status = 'approved' AND u.status = 'active' AND u.role = 'provider'`, [row.provider_id]);
     if (!ok.n) return undefined;
   }
   return row;

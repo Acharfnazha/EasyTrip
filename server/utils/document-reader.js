@@ -143,6 +143,11 @@ function lettersOnly(code) {
   return code.replace(/[01258]/g, (digit) => lookalikes[digit]).replace(/</g, "");
 }
 
+function countryCode(code) {
+  const letters = lettersOnly(code);
+  return letters === "D" ? "DEU" : letters;
+}
+
 function fixShiftedFirstLine(line, nationality) {
   const known = (code) => code === nationality || Boolean(states[code]);
   if (/^[A-Z]<[KLC]/.test(line) && !known(line.slice(2, 5)) && known(line.slice(3, 6))) {
@@ -209,8 +214,8 @@ async function readCode(image) {
     surname: fields.lastName || "",
     givenNames: fields.firstName || "",
     documentNumber: (result.documentNumber || fields.documentNumber || raw("number")).replace(/</g, ""),
-    issuingCountry: lettersOnly(zone.lines[0].slice(2, 5)),
-    nationality: positions ? lettersOnly(raw("nationality")) : fields.nationality || "",
+    issuingCountry: countryCode(zone.lines[0].slice(2, 5)),
+    nationality: positions ? countryCode(raw("nationality")) : countryCode(fields.nationality || ""),
     dateOfBirth: toIsoDate(fields.birthDate || raw("birth"), "birth"),
     expiryDate: toIsoDate(fields.expirationDate || raw("expiry"), "expiry"),
     issueDate: "",
@@ -504,7 +509,12 @@ const QUALITY_WARNINGS = {
 export async function readDocument(images, documentType) {
   const buffers = (Array.isArray(images) ? images : [images]).filter(Boolean);
   const quality = await Promise.all(buffers.map((buffer) => measureQuality(buffer).catch(() => null)));
-  let photos = await Promise.all(buffers.map((buffer) => preparePhoto(buffer)));
+  let photos;
+  try {
+    photos = await Promise.all(buffers.map((buffer) => preparePhoto(buffer)));
+  } catch {
+    return { status: "no-text", quality };
+  }
 
   let code = { status: "no-code" };
   for (const [index, photo] of photos.entries()) {

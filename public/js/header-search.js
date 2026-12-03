@@ -282,6 +282,8 @@
       return;
     }
     if (cache[query]) {
+      requestNumber++;
+      root.classList.remove('is-loading');
       render(cache[query], query);
       return;
     }
@@ -348,7 +350,7 @@
     }
     var el = document.activeElement;
     var typing = el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
-    if (event.key === '/' && !typing && !isOpen()) {
+    if (event.key === '/' && !typing && !isOpen() && !document.querySelector('dialog[open]')) {
       event.preventDefault();
       open();
     }

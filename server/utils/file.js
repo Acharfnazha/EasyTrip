@@ -1,9 +1,13 @@
 import fs from "fs";
 import path from "path";
+import sharp from "sharp";
 import rootDir from "./path.js";
 
 export const UPLOADS_DIR = path.join(rootDir, "public", "assets", "images", "uploads");
 export const UPLOADS_URL = "assets/images/uploads/";
+
+const MAX_PIXELS = 50_000_000;
+const MAX_ASPECT_RATIO = 5;
 
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
@@ -32,4 +36,16 @@ export async function readImageType(filePath) {
     await handle.close();
   }
   return imageTypeFromBytes(bytes);
+}
+
+export async function photoShapeProblem(buffer) {
+  try {
+    const { width, height } = await sharp(buffer).metadata();
+    if (!width || !height) return "This photo can't be opened. Take a new photo and try again.";
+    if (width * height > MAX_PIXELS) return "This photo is too large. Use a photo of 50 megapixels or less.";
+    if (Math.max(width, height) / Math.min(width, height) > MAX_ASPECT_RATIO) return "This photo is too long and narrow. Take a new photo.";
+    return null;
+  } catch {
+    return "This photo can't be opened. Take a new photo and try again.";
+  }
 }

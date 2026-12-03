@@ -1,3 +1,4 @@
+import fs from "fs";
 import path from "path";
 import express from "express";
 import session from "express-session";
@@ -77,12 +78,26 @@ app.use("/api", errorController.apiNotFound);
 app.use(errorController.pageNotFound);
 app.use(errorController.handleError);
 
+async function pendingMigrations() {
+  const files = fs.readdirSync(path.join(rootDir, "server", "migrations"))
+    .filter((name) => /^\d{3}-.+\.js$/.test(name))
+    .map((name) => name.replace(/\.js$/, ""));
+  let applied = [];
+  try {
+    [applied] = await db.query("SELECT name FROM schema_migrations");
+  } catch (error) {
+    if (error.code !== "ER_NO_SUCH_TABLE") throw error;
+  }
+  const done = new Set(applied.map((row) => row.name));
+  return files.filter((name) => !done.has(name));
+}
+
 async function start() {
   try {
     await db.query("SELECT 1 FROM users LIMIT 1");
-    const [[migrated]] = await db.query("SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'email_outbox'");
-    if (!migrated.n) {
-      console.error("The database needs its upgrades. Run: npm run migrate");
+    const pending = await pendingMigrations();
+    if (pending.length) {
+      console.error(`The database needs ${pending.length} upgrade(s): ${pending.join(", ")}. Run: npm run migrate`);
       process.exit(1);
     }
     await sessionStore.onReady();
@@ -92,6 +107,10 @@ async function start() {
   }
 
   app.listen(config.port, (error) => {
+    if (error?.code === "EADDRINUSE") {
+      console.error(`Port ${config.port} is already in use: EasyTrip (or another app) is already running. Stop it first, or set PORT in .env to another number.`);
+      process.exit(1);
+    }
     if (error) {
       console.error(`Could not start on port ${config.port}: ${error.message}`);
       process.exit(1);

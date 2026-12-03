@@ -18,8 +18,10 @@ const MAX_AGE = 120;
 const MAX_YEARS_VALID = 30;
 
 export function yearsFromToday(years) {
-  const date = new Date();
-  date.setFullYear(date.getFullYear() + years);
+  const now = new Date();
+  const date = new Date(now.getFullYear() + years, now.getMonth(), 1);
+  const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  date.setDate(Math.min(now.getDate(), lastDay));
   return isoDate(date);
 }
 

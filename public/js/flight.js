@@ -276,8 +276,10 @@
       var travelers = Number(params.get('travelers'));
       if (Number.isInteger(travelers) && travelers >= 1 && travelers <= MAX_TRAVELERS) fields.travelers.value = String(travelers);
       fields.cabin.value = CABINS[params.get('cabin')] ? params.get('cabin') : 'economy';
-      var trip = form.querySelector('[data-trip][value="' + (fields.return.value ? 'round' : 'oneway') + '"]');
-      if (trip) trip.checked = true;
+      if (params.get('depart')) {
+        var trip = form.querySelector('[data-trip][value="' + (fields.return.value ? 'round' : 'oneway') + '"]');
+        if (trip) trip.checked = true;
+      }
       applyTripType();
       updateDateLimits();
       if (order.every(function (name) { return !rules[name](); })) {

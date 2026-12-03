@@ -4,6 +4,16 @@ CREATE DATABASE IF NOT EXISTS easytrip_db
 
 USE easytrip_db;
 
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS schema_migrations;
+DROP TABLE IF EXISTS audit_logs;
+DROP TABLE IF EXISTS email_outbox;
+DROP TABLE IF EXISTS invoices;
+DROP TABLE IF EXISTS reviews;
+DROP TABLE IF EXISTS provider_transactions;
+DROP TABLE IF EXISTS withdrawal_requests;
+DROP TABLE IF EXISTS provider_wallets;
+DROP TABLE IF EXISTS provider_profiles;
 DROP TABLE IF EXISTS sessions;
 DROP TABLE IF EXISTS discount_exclusions;
 DROP TABLE IF EXISTS discounts;
@@ -16,6 +26,7 @@ DROP TABLE IF EXISTS bookings;
 DROP TABLE IF EXISTS accommodations;
 DROP TABLE IF EXISTS destinations;
 DROP TABLE IF EXISTS users;
+SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE users (
   user_id       INT UNSIGNED NOT NULL AUTO_INCREMENT,

@@ -165,6 +165,7 @@ export async function changeTicketStatus(req, res) {
   if (result.problem === "not-found") return notFound(res);
   if (result.problem === "not-pending") return res.status(409).json({ error: `Only a pending ticket can be ${data.status}. This one is ${result.status}.` });
   if (result.problem === "already-closed") return res.status(409).json({ error: `This ticket is already ${result.status}.` });
+  if (result.problem === "expired") return res.status(409).json({ error: "This ticket's hold has expired, so it can't be confirmed any more. The customer's money is released automatically." });
 
   const row = await Ticket.findById(id);
   await audit(req, `ticket.${data.status}`, "ticket", id, { reference: row.reference, note: data.note || null });

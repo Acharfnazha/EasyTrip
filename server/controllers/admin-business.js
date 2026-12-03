@@ -94,14 +94,17 @@ export async function decideProvider(req, res) {
   const profile = await Provider.findByUser(id);
   if (!user || !profile) return res.status(404).json({ error: "This provider application does not exist." });
   if (data.decision === "approve") {
+    if (user.role === "admin") {
+      return res.status(409).json({ error: "This account is an admin. Change its role first if it should run a business." });
+    }
     if (!user.id_verified) {
       return res.status(409).json({ error: "This applicant's identity is not verified yet. Verify the identity first (Verifications), then approve the business." });
     }
-    if (user.role !== "provider") await User.setRole(id, "provider");
   }
   if (!(await Provider.decide(id, data.decision, req.user.user_id, data.note))) {
     return res.status(409).json({ error: `This decision isn't possible for an application that is ${profile.status}.` });
   }
+  if (data.decision === "approve" && user.role !== "provider") await User.setRole(id, "provider");
   await audit(req, `provider.${data.decision}`, "user", id, { businessName: profile.business_name, note: data.note || null });
   const status = Provider.DECISIONS[data.decision].to;
   if (status === "approved") notices.providerApproved(user);

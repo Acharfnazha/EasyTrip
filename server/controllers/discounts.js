@@ -47,7 +47,7 @@ async function readForm(req) {
   if (data.customerEmail && !errors.customerEmail) {
     const user = await User.findByEmail(data.customerEmail);
     if (!user) errors.customerEmail = "No account uses this email. Check it, or leave it empty for every customer.";
-    else if (user.role !== "customer") errors.customerEmail = "This is an admin account. Choose a customer.";
+    else if (user.role === "admin") errors.customerEmail = "This is an admin account. Choose a customer.";
     else data.userId = user.user_id;
   }
   return { data, errors };

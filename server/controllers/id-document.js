@@ -218,7 +218,7 @@ export async function scanDocument(req, res) {
     engine: result.engine,
     fieldStatus: result.fieldStatus,
     notice: NOTICES[ocrRecord.readMethod],
-    diagnostics: process.env.NODE_ENV === "production" ? undefined : result.diagnostics,
+    diagnostics: process.env.NODE_ENV === "development" ? result.diagnostics : undefined,
   });
 }
 
@@ -250,6 +250,9 @@ export async function saveDocument(req, res) {
     ocrDetails.crossCheck = crossCheck(ocrDetails.extracted || {}, ocrDetails.confidence || {}, data);
   } catch (error) {
     ocrDetails = null;
+  }
+  if (scan.readMethod === "machine_code" && ocrDetails?.extracted?.expiryDate && !data.expiryDate) {
+    return res.status(400).json({ error: "Please correct the highlighted fields.", fields: { expiryDate: "The machine-readable zone of this document shows an expiry date: enter it." } });
   }
 
   const before = await IdDocument.findByUserId(userId);

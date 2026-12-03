@@ -95,7 +95,7 @@ GROUP BY i.inquiry_id, i.name, i.topic, i.status
 ORDER BY i.created_at DESC;
 
 START TRANSACTION;
-INSERT INTO inquiry_replies (inquiry_id, admin_id, message) VALUES (3, 1, 'Yes, until 48 hours before you leave.');
+INSERT INTO inquiry_replies (inquiry_id, admin_id, message) VALUES (3, NULL, 'Yes, until 48 hours before you leave.');
 UPDATE inquiries SET status = 'answered' WHERE inquiry_id = 3;
 SELECT i.inquiry_id, i.status, r.message FROM inquiries i JOIN inquiry_replies r ON r.inquiry_id = i.inquiry_id WHERE i.inquiry_id = 3;
 ROLLBACK;

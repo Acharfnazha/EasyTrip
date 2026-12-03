@@ -335,7 +335,9 @@
       var travelers = Number(params.get('travelers'));
       if (Number.isInteger(travelers) && travelers >= 1 && travelers <= MAX_TRAVELERS) fields.travelers.value = String(travelers);
       fields[CLASS_FIELDS[mode].field].value = 'standard';
-      Array.prototype.forEach.call(tripInputs, function (radio) { radio.checked = radio.value === (fields.return.value ? 'round' : 'oneway'); });
+      if (params.get('depart')) {
+        Array.prototype.forEach.call(tripInputs, function (radio) { radio.checked = radio.value === (fields.return.value ? 'round' : 'oneway'); });
+      }
       applyTripType();
       updateDateLimits();
       var order = ['mode', 'trip', 'from', 'to', 'depart', 'return', 'travelers', classFieldName()];

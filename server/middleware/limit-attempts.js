@@ -61,3 +61,21 @@ export const limitSelfies = rateLimit({
   legacyHeaders: false,
   message: { error: "You sent many photos in a short time. Please wait a few minutes and try again." },
 });
+
+function codeGuessLimiter(sessionKey) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    skipSuccessfulRequests: true,
+    keyGenerator: (req) => {
+      const pending = req.session && req.session[sessionKey];
+      return pending && pending.userId ? `${sessionKey}-user-${pending.userId}` : `${sessionKey}-ip-${ipKeyGenerator(req.ip)}`;
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many wrong codes for this account. Please wait 15 minutes, then ask for a new code.", restart: true },
+  });
+}
+
+export const limitLoginCodeGuesses = codeGuessLimiter("pendingLogin");
+export const limitResetCodeGuesses = codeGuessLimiter("passwordReset");

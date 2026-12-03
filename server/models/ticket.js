@@ -70,7 +70,8 @@ export async function createWithCredit(ticket) {
 
 async function lock(connection, ticketId) {
   const [[row]] = await connection.execute(
-    `SELECT ticket_id, user_id, status, payment_status, DATE_FORMAT(depart_date, '%Y-%m-%d') AS depart_date
+    `SELECT ticket_id, user_id, status, payment_status, DATE_FORMAT(depart_date, '%Y-%m-%d') AS depart_date,
+       (expires_at IS NOT NULL AND expires_at <= NOW()) AS hold_expired
      FROM tickets WHERE ticket_id = ? FOR UPDATE`, [ticketId]);
   return row;
 }
@@ -80,6 +81,7 @@ export async function confirm(ticketId, adminId, note) {
     const row = await lock(connection, ticketId);
     if (!row) return { problem: "not-found" };
     if (row.status !== "pending") return { problem: "not-pending", status: row.status };
+    if (row.hold_expired) return { problem: "expired" };
     await connection.execute(
       `UPDATE tickets SET status = 'confirmed', payment_status = IF(payment_status = 'held', 'captured', payment_status),
          decided_by = ?, decided_at = NOW(), decision_note = ? WHERE ticket_id = ?`,

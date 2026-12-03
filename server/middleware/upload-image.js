@@ -6,6 +6,7 @@ import {
   UPLOADS_URL,
   readImageType,
   imageTypeFromBytes,
+  photoShapeProblem,
 } from "../utils/file.js";
 
 const MAX_SIZE_MB = 2;
@@ -78,7 +79,7 @@ function documentError(res, message) {
 }
 
 export function uploadDocumentImage(req, res, next) {
-  documentUpload.fields([{ name: "document", maxCount: 1 }, { name: "back", maxCount: 1 }])(req, res, (error) => {
+  documentUpload.fields([{ name: "document", maxCount: 1 }, { name: "back", maxCount: 1 }])(req, res, async (error) => {
     if (error) {
       if (error.code === "WRONG_FILE_TYPE") return documentError(res, "The photo must be a JPG, PNG or WebP image.");
       if (error.code === "LIMIT_FILE_SIZE") {
@@ -101,6 +102,12 @@ export function uploadDocumentImage(req, res, next) {
         req.backFile = null;
         return documentError(res, "This file is not a real JPG, PNG or WebP image.");
       }
+      const problem = await photoShapeProblem(file.buffer);
+      if (problem) {
+        req.file = null;
+        req.backFile = null;
+        return documentError(res, problem);
+      }
     }
     next();
   });
@@ -118,7 +125,7 @@ function selfieError(res, message) {
 }
 
 export function uploadSelfieImage(req, res, next) {
-  selfieUpload.fields(SELFIE_FIELDS.map((name) => ({ name: name, maxCount: 1 })))(req, res, (error) => {
+  selfieUpload.fields(SELFIE_FIELDS.map((name) => ({ name: name, maxCount: 1 })))(req, res, async (error) => {
     if (error) {
       if (error.code === "WRONG_FILE_TYPE") return selfieError(res, "The photos must be JPG, PNG or WebP images.");
       if (error.code === "LIMIT_FILE_SIZE") return selfieError(res, `Each photo must be ${DOCUMENT_MAX_SIZE_MB} MB or smaller.`);
@@ -135,6 +142,11 @@ export function uploadSelfieImage(req, res, next) {
       if (imageTypeFromBytes(file.buffer) !== file.mimetype) {
         req.files = null;
         return selfieError(res, "This file is not a real JPG, PNG or WebP image.");
+      }
+      const problem = await photoShapeProblem(file.buffer);
+      if (problem) {
+        req.files = null;
+        return selfieError(res, problem);
       }
       req.photos[name] = { buffer: file.buffer, mimetype: file.mimetype };
     }

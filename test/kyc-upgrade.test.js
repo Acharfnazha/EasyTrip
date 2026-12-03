@@ -63,6 +63,16 @@ test("cross-validates the confirmed details against the original reading", () =>
   assert.deepEqual(result.strongChanges, ["documentNumber"], "only a confident reading that was changed is a strong signal");
 });
 
+test("a one-digit change to a date or a document number is a real change, not a typo", () => {
+  const extracted = { surname: "TESTER", expiryDate: "2019-05-01", documentNumber: "X1234567" };
+  const confidence = { surname: 0.98, expiryDate: 0.98, documentNumber: 0.98 };
+  const result = crossCheck(extracted, confidence, { surname: "TESTERS", expiryDate: "2029-05-01", documentNumber: "X1234568" });
+  assert.equal(result.fields.surname.status, "minor");
+  assert.equal(result.fields.expiryDate.status, "changed");
+  assert.equal(result.fields.documentNumber.status, "changed");
+  assert.deepEqual(result.strongChanges.sort(), ["documentNumber", "expiryDate"]);
+});
+
 test("reports authenticity warning signs from the photo file, without claiming authenticity", async () => {
   const edited = await sharp(card("front.png")).jpeg().withExif({ IFD0: { Software: "Adobe Photoshop 25.0", Make: "SampleCam" } }).toBuffer();
   const signs = (await documentIndicators(edited)).signs.join(" ");

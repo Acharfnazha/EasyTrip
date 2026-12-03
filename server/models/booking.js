@@ -72,7 +72,7 @@ export async function createWithCredit(booking) {
        LEFT JOIN provider_profiles p ON p.user_id = a.provider_id
        LEFT JOIN users pu ON pu.user_id = a.provider_id
        WHERE a.acc_id = ? AND a.status = 'published'
-         AND (a.provider_id IS NULL OR (p.status = 'approved' AND pu.status = 'active'))
+         AND (a.provider_id IS NULL OR (p.status = 'approved' AND pu.status = 'active' AND pu.role = 'provider'))
        FOR UPDATE`,
       [booking.nights, booking.accId]
     );
@@ -125,7 +125,7 @@ export async function createWithCredit(booking) {
 
 async function lockForDecision(connection, bookingId, actor) {
   const [[row]] = await connection.execute(
-    "SELECT booking_id, user_id, provider_id, status, payment_status, total_price, start_date FROM bookings WHERE booking_id = ? FOR UPDATE",
+    "SELECT booking_id, user_id, provider_id, status, payment_status, total_price, start_date, (expires_at IS NOT NULL AND expires_at <= NOW()) AS hold_expired FROM bookings WHERE booking_id = ? FOR UPDATE",
     [bookingId]
   );
   if (!row) return { problem: "not-found" };
@@ -139,6 +139,7 @@ export async function confirm(bookingId, actor, note) {
     if (locked.problem) return locked;
     const { row } = locked;
     if (row.status !== "pending") return { problem: "not-pending", status: row.status };
+    if (row.hold_expired) return { problem: "expired" };
 
     await connection.execute(
       `UPDATE bookings SET status = 'confirmed', payment_status = IF(payment_status = 'held', 'captured', payment_status),

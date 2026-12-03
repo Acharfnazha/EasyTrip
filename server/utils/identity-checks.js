@@ -35,9 +35,11 @@ export async function runAutomatedChecks(user, document, photos = {}) {
   add("required_fields", "Required details present", empty.length === 0 ? "pass" : "fail",
     empty.length === 0 ? "Every required detail is present." : `Missing: ${empty.join(", ")}.`);
 
-  const expired = document.expiry_date !== null && document.expiry_date < today();
+  const readExpiry = document.read_method === "machine_code" ? (ocr.extracted || {}).expiryDate || null : null;
+  const expired = (document.expiry_date !== null && document.expiry_date < today()) || (readExpiry !== null && readExpiry < today());
   add("not_expired", "Document not expired", expired ? "fail" : "pass",
-    document.expiry_date ? `Expires on ${document.expiry_date}.` : "The document has no expiry date (declared by the user).");
+    readExpiry && readExpiry !== document.expiry_date ? `The MRZ says it expires on ${readExpiry}; the user saved ${document.expiry_date || "no expiry date"}.`
+      : document.expiry_date ? `Expires on ${document.expiry_date}.` : "The document has no expiry date (declared by the user).");
   if (document.expiry_date === null && document.document_type !== "passport") {
     add("no_expiry_declared", "No expiry date", "warn", "The user declared that the document never expires: confirm it on the photo.");
   }

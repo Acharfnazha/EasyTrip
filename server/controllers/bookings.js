@@ -185,6 +185,7 @@ export async function decide(id, decision, actor, req) {
   if (result.problem === "not-found") return [404, { error: "This booking does not exist." }];
   if (result.problem === "not-pending") return [409, { error: `Only a pending request can be ${decision.status}. This one is ${result.status}.` }];
   if (result.problem === "already-closed") return [409, { error: `This booking is already ${result.status}.` }];
+  if (result.problem === "expired") return [409, { error: "This request's hold has expired, so it can't be confirmed any more. The customer's money is released automatically." }];
 
   const row = await Booking.findById(id);
   await audit(req, `booking.${decision.status}`, "booking", id, { reference: row.reference, note: decision.note || null });

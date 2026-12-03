@@ -1,5 +1,6 @@
 import { plain, westernDigits } from "./printed-text.js";
 
+const EXACT_FIELDS = new Set(["documentNumber", "issuingCountry", "nationality", "dateOfBirth", "expiryDate", "issueDate"]);
 const FIELDS = ["surname", "givenNames", "documentNumber", "issuingCountry", "nationality", "dateOfBirth", "expiryDate", "issueDate"];
 
 function normalize(value) {
@@ -33,7 +34,8 @@ export function crossCheck(extracted, confidence, saved) {
     const a = normalize(read);
     const b = normalize(kept);
     const distance = editDistance(a, b);
-    const status = a === b ? "same" : distance <= Math.max(1, Math.floor(Math.max(a.length, b.length) * 0.15)) ? "minor" : "changed";
+    const tolerance = EXACT_FIELDS.has(field) ? 0 : Math.max(1, Math.floor(Math.max(a.length, b.length) * 0.15));
+    const status = a === b ? "same" : distance <= tolerance ? "minor" : "changed";
     fields[field] = { status, confidence: confidence[field] ?? null };
   }
   const strongChanges = Object.entries(fields)

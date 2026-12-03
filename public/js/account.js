@@ -85,6 +85,10 @@
 
     loading.hidden = true;
     page.hidden = false;
+    if (pageRole !== 'admin' && window.location.hash.length > 1) {
+      var target = document.getElementById(window.location.hash.slice(1));
+      if (target) target.scrollIntoView();
+    }
 
     if (pageRole === 'admin') {
       document.dispatchEvent(new CustomEvent('easytrip:admin-ready'));
