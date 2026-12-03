@@ -17,6 +17,19 @@ const pool = mysql.createPool({
   enableKeepAlive: true,
 });
 
+// TiDB refuses "LIMIT ?" in server-side prepared statements ("Incorrect arguments to LIMIT").
+// There, execute() runs as query(): mysql2 then escapes and fills in the values itself, which
+// is just as safe against SQL injection. Local MySQL keeps using real prepared statements.
+if (!config.dbPreparedStatements) {
+  const useQuery = (target) => {
+    target.execute = target.query.bind(target);
+    return target;
+  };
+  useQuery(pool);
+  const getConnection = pool.getConnection.bind(pool);
+  pool.getConnection = async () => useQuery(await getConnection());
+}
+
 if (config.onVercel) {
   // Lets Vercel close idle connections cleanly before it pauses a function instance.
   // (It needs mysql2's own pool, which the promise pool wraps as pool.pool.)
