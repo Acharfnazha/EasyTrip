@@ -45,6 +45,12 @@ const config = {
     ssl: databaseTls(),
   },
 
+  // TiDB Cloud doesn't accept "LIMIT ?" in prepared statements. DB_PREPARED_STATEMENTS=false
+  // (automatic for *.tidbcloud.com) makes the site fill in values on its side instead.
+  dbPreparedStatements: process.env.DB_PREPARED_STATEMENTS
+    ? process.env.DB_PREPARED_STATEMENTS.trim().toLowerCase() !== "false"
+    : !/\.tidbcloud\.com$/i.test(process.env.DB_HOST || ""),
+
   requireVerifiedId: (process.env.REQUIRE_VERIFIED_ID || "true").trim().toLowerCase() !== "false",
 
   mail: {
