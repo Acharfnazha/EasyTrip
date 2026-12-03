@@ -4,7 +4,7 @@
   const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   function homeFor(user) {
-    return user.role === 'admin' ? 'admin.html' : user.role === 'provider' ? 'provider.html' : 'account.html';
+    return user.role === 'admin' ? '/admin' : user.role === 'provider' ? '/provider' : '/account';
   }
 
   function connectionProblem() {
@@ -137,7 +137,7 @@
           fields.password.value = '';
           document.dispatchEvent(new CustomEvent('easytrip:code-step', { detail: result }));
         } else {
-          window.location.href = result.needsCode ? 'login.html?step=code' : 'login.html?registered=1';
+          window.location.href = result.needsCode ? '/login?step=code' : '/login?registered=1';
         }
         return;
       }

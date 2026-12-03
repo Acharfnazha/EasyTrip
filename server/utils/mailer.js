@@ -49,7 +49,7 @@ function supportLine() {
   const parts = [];
   if (config.email.supportEmail) parts.push(config.email.supportEmail);
   if (config.email.supportPhone) parts.push(config.email.supportPhone);
-  return parts.length ? `Need help? Contact EasyTrip support: ${parts.join(" · ")}` : `Need help? Contact us at ${config.siteUrl}/contact.html`;
+  return parts.length ? `Need help? Contact EasyTrip support: ${parts.join(" · ")}` : `Need help? Contact us at ${config.siteUrl}/contact`;
 }
 
 export function buildNotice(notice) {

@@ -35,7 +35,7 @@ export async function search(req, res) {
     const place = d.name === d.country ? d.country : `${d.name}, ${d.country}`;
     results.push({
       kind: "destination", title: place, subtitle: `Destination · best in ${seasons.join(", ")}`,
-      url: `stays.html?q=${encodeURIComponent(d.name)}`,
+      url: `/stays?q=${encodeURIComponent(d.name)}`,
     });
   }
   for (const s of stays) {
@@ -43,17 +43,17 @@ export async function search(req, res) {
       kind: s.type, title: s.name,
       subtitle: `${s.type === "chalet" ? "Chalet" : "Hotel"} · ${s.dest_name === s.country ? s.country : `${s.dest_name}, ${s.country}`} · from $${Number(s.price).toLocaleString("en-US")}/night`,
       image: s.image, imageAlt: s.image_alt,
-      url: `${s.type === "chalet" ? "chalets" : "hotels"}.html?q=${encodeURIComponent(s.name)}`,
+      url: `/${s.type === "chalet" ? "chalets" : "hotels"}?q=${encodeURIComponent(s.name)}`,
     });
   }
   const place = destinations[0] ? destinations[0].name : null;
   if (place) {
-    results.push({ kind: "flight", title: `Flights to ${place}`, subtitle: "Tickets · compare classes and book with your wallet", url: `flight.html?to=${encodeURIComponent(place)}` });
-    results.push({ kind: "ground", title: `Bus & train to ${place}`, subtitle: "Tickets · bus and train fares", url: `bus-train.html?to=${encodeURIComponent(place)}` });
+    results.push({ kind: "flight", title: `Flights to ${place}`, subtitle: "Tickets · compare classes and book with your wallet", url: `/flight?to=${encodeURIComponent(place)}` });
+    results.push({ kind: "ground", title: `Bus & train to ${place}`, subtitle: "Tickets · bus and train fares", url: `/bus-train?to=${encodeURIComponent(place)}` });
   } else if (/flight|plane|fly|air|طير/i.test(q)) {
-    results.push({ kind: "flight", title: "Flights", subtitle: "Tickets · plan and book a flight", url: "flight.html" });
+    results.push({ kind: "flight", title: "Flights", subtitle: "Tickets · plan and book a flight", url: "/flight" });
   } else if (/bus|train|rail/i.test(q)) {
-    results.push({ kind: "ground", title: "Bus & train", subtitle: "Tickets · plan a bus or train trip", url: "bus-train.html" });
+    results.push({ kind: "ground", title: "Bus & train", subtitle: "Tickets · plan a bus or train trip", url: "/bus-train" });
   }
   res.json({ query: q, results });
 }

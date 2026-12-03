@@ -14,7 +14,7 @@
         'Manage your application, listings, booking requests, earnings and withdrawals on your business dashboard.';
       const link = document.createElement('a');
       link.className = 'et-btn et-btn--primary';
-      link.href = 'provider.html';
+      link.href = '/provider';
       link.textContent = 'Open my business dashboard';
       button.replaceWith(link);
     }
@@ -31,7 +31,7 @@
       const response = await fetch('/api/provider/apply', { method: 'POST' });
       const result = await response.json();
       if (response.ok) {
-        window.location.href = 'provider.html';
+        window.location.href = '/provider';
         return;
       }
       status.textContent = result.error || 'This could not be done.';

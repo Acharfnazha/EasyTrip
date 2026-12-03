@@ -29,7 +29,7 @@
   let resendTimer = null;
 
   function homeFor(user) {
-    return user.role === 'admin' ? 'admin.html' : user.role === 'provider' ? 'provider.html' : 'account.html';
+    return user.role === 'admin' ? '/admin' : user.role === 'provider' ? '/provider' : '/account';
   }
 
   function showStatus(message, kind) {
@@ -70,7 +70,7 @@
     startResendWait(step.resendIn);
     passwordStep.hidden = true;
     codeStep.hidden = false;
-    window.history.replaceState(null, '', 'login.html?step=code');
+    window.history.replaceState(null, '', '/login?step=code');
     input.focus();
   }
 
@@ -79,7 +79,7 @@
     codeStep.hidden = true;
     passwordStep.hidden = false;
     loginSuccess.hidden = true;
-    window.history.replaceState(null, '', 'login.html');
+    window.history.replaceState(null, '', '/login');
     if (message) {
       loginError.textContent = message;
       loginError.hidden = false;
@@ -197,7 +197,7 @@
       const response = await fetch('/api/auth/pending-code');
       const result = await response.json();
       if (result.pending) showCodeStep(result.pending);
-      else window.history.replaceState(null, '', 'login.html');
+      else window.history.replaceState(null, '', '/login');
     } catch (err) {
     }
   }

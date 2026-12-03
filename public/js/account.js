@@ -59,12 +59,12 @@
     }
 
     if (!user) {
-      window.location.replace('login.html');
+      window.location.replace('/login');
       return;
     }
     const allowed = pageRole === 'customer' ? ['customer', 'provider'] : [pageRole];
     if (allowed.indexOf(user.role) === -1) {
-      window.location.replace(user.role === 'admin' ? 'admin.html' : user.role === 'provider' ? 'provider.html' : 'account.html');
+      window.location.replace(user.role === 'admin' ? '/admin' : user.role === 'provider' ? '/provider' : '/account');
       return;
     }
     window.easytripUser = user;
@@ -105,7 +105,7 @@
   document.querySelectorAll('[data-logout]').forEach(function (button) { button.addEventListener('click', async function () {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
-      window.location.href = 'index.html';
+      window.location.href = '/';
     } catch (err) {
       showProblem(connectionProblem());
     }

@@ -18,7 +18,7 @@
   let resendTimer = null;
 
   function homeFor(user) {
-    return user.role === 'admin' ? 'admin.html' : user.role === 'provider' ? 'provider.html' : 'account.html';
+    return user.role === 'admin' ? '/admin' : user.role === 'provider' ? '/provider' : '/account';
   }
 
   async function call(url, body) {
@@ -90,7 +90,7 @@
     startResendWait(step.resendIn);
     emailStep.hidden = true;
     codeStep.hidden = false;
-    window.history.replaceState(null, '', 'forgot-password.html?step=code');
+    window.history.replaceState(null, '', '/forgot-password?step=code');
     form.elements.code.focus();
   }
 
@@ -98,7 +98,7 @@
     clearInterval(resendTimer);
     codeStep.hidden = true;
     emailStep.hidden = false;
-    window.history.replaceState(null, '', 'forgot-password.html');
+    window.history.replaceState(null, '', '/forgot-password');
     emailError.textContent = message || '';
     emailError.hidden = !message;
     if (message) emailError.focus();
@@ -224,7 +224,7 @@
     if (new URLSearchParams(window.location.search).get('step') !== 'code') return;
     const answer = await call('/api/auth/forgot-password');
     if (answer && answer.response.ok && answer.result.pending) showCodeStep(answer.result.pending);
-    else window.history.replaceState(null, '', 'forgot-password.html');
+    else window.history.replaceState(null, '', '/forgot-password');
   }
 
   init();

@@ -79,7 +79,7 @@
 
     if (!user) {
       loginLink.textContent = 'Log in to buy';
-      loginLink.href = 'login.html';
+      loginLink.href = '/login';
       loginLink.hidden = false;
       showStatus('Log in to buy this ticket. Tickets are paid with the credit on your account.');
       return;
@@ -88,7 +88,7 @@
       creditRow.hidden = true;
       leftRow.hidden = true;
       loginLink.textContent = 'Verify my identity';
-      loginLink.href = 'account.html#verify';
+      loginLink.href = '/account#verify';
       loginLink.hidden = user.idStatus === 'pending';
       showStatus(user.idStatus === 'pending'
         ? 'Our team is checking your identity. You can buy tickets as soon as it is verified: we will email you.'

@@ -7,9 +7,14 @@
   var MOBILE_QUERY = '(max-width: 67.49em)';
   var HOVER_CLOSE_DELAY = 160;
 
+  function pageKey(href) {
+    if (href.charAt(0) === '#' || /^[a-z]+:/i.test(href)) return null;
+    var page = href.split('#')[0].split('?')[0].replace(/^\/+|\/+$/g, '').replace(/\.html$/, '');
+    return page === 'index' ? '' : page;
+  }
+
   function currentPage() {
-    var file = window.location.pathname.split('/').pop();
-    return file || 'index.html';
+    return pageKey(window.location.pathname);
   }
 
   function ensureMainTarget() {
@@ -22,7 +27,7 @@
   function markActive(header) {
     var page = currentPage();
     header.querySelectorAll('.et-nav a[href]').forEach(function (link) {
-      var isCurrent = link.getAttribute('href').split('#')[0] === page;
+      var isCurrent = pageKey(link.getAttribute('href')) === page;
       if (isCurrent) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
@@ -44,7 +49,7 @@
         if (!result || !result.user) return;
         var role = result.user.role;
         link.textContent = role === 'admin' ? 'Dashboard' : role === 'provider' ? 'My business' : 'My account';
-        link.setAttribute('href', role === 'admin' ? 'admin.html' : role === 'provider' ? 'provider.html' : 'account.html');
+        link.setAttribute('href', role === 'admin' ? '/admin' : role === 'provider' ? '/provider' : '/account');
         markActive(header);
       })
       .catch(function () {});

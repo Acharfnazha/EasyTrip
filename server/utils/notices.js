@@ -3,10 +3,10 @@ import { TEAM_ADDRESS } from "./mailer.js";
 import { enqueueQuietly } from "./outbox.js";
 
 const SITE = config.siteUrl;
-const ACCOUNT_PAGE = SITE + "/account.html";
-const PROVIDER_PAGE = SITE + "/provider.html";
-const ADMIN_PAGE = SITE + "/admin.html";
-const CONTACT_PAGE = SITE + "/contact.html";
+const ACCOUNT_PAGE = SITE + "/account";
+const PROVIDER_PAGE = SITE + "/provider";
+const ADMIN_PAGE = SITE + "/admin";
+const CONTACT_PAGE = SITE + "/contact";
 const CURRENCY = config.currency;
 
 export function amount(value) {
@@ -385,7 +385,7 @@ export const write = {
       greeting: dear(view.firstName),
       lines: [firstLine, ...(row.decision_note ? [`Note: ${row.decision_note}`] : []), moneyLine(money.paymentStatus, money.amount)],
       details: view.details,
-      button: { label: "Find another option", url: SITE + (kind === "ticket" ? "/tickets.html" : "/stays.html") },
+      button: { label: "Find another option", url: SITE + (kind === "ticket" ? "/tickets" : "/stays") },
       closing: `If you have any questions, reply to this email or contact us at ${CONTACT_PAGE}.`,
     }, { template: `${kind}.${how === "rejected" ? "rejected" : "cancelled"}`, userId: row.user_id, dedupeKey: `${kind}-closed:${view.reference}` }]];
   },

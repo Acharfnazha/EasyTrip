@@ -184,7 +184,7 @@
     if (!answers[0].user) {
       showNote('Log in to book this stay. Bookings are paid from your EasyTrip wallet.');
       guestLink.textContent = 'Log in to book';
-      guestLink.href = 'login.html';
+      guestLink.href = '/login';
       guest.hidden = false;
       return;
     }
@@ -194,7 +194,7 @@
         ? 'Our team is checking your identity. You can book as soon as it is verified: we will email you.'
         : 'Verify your identity before you book: save your identity document and send a selfie on your account page.');
       guestLink.textContent = 'Verify my identity';
-      guestLink.href = 'account.html#verify';
+      guestLink.href = '/account#verify';
       guest.hidden = me.idStatus === 'pending';
       return;
     }

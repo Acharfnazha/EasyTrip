@@ -24,11 +24,11 @@
     { kind: 'ground', label: 'Bus & train' }
   ];
   var BROWSE = [
-    { kind: 'destination', label: 'Destinations', href: 'destinations.html' },
-    { kind: 'hotel', label: 'Hotels', href: 'hotels.html' },
-    { kind: 'chalet', label: 'Chalets', href: 'chalets.html' },
-    { kind: 'flight', label: 'Flights', href: 'flight.html' },
-    { kind: 'ground', label: 'Bus & train', href: 'bus-train.html' }
+    { kind: 'destination', label: 'Destinations', href: '/destinations' },
+    { kind: 'hotel', label: 'Hotels', href: '/hotels' },
+    { kind: 'chalet', label: 'Chalets', href: '/chalets' },
+    { kind: 'flight', label: 'Flights', href: '/flight' },
+    { kind: 'ground', label: 'Bus & train', href: '/bus-train' }
   ];
   var POPULAR = ['Beirut', 'Faraya', 'Dubai', 'Paris', 'Iceland', 'Italy'];
 
@@ -46,7 +46,7 @@
     '<div class="et-search__backdrop" hidden></div>' +
     '<div class="et-search__panel" id="et-search-panel" role="dialog" aria-label="Search EasyTrip" hidden>' +
       '<div class="et-search__inner">' +
-        '<form class="et-search__form" role="search" action="stays.html" method="get">' +
+        '<form class="et-search__form" role="search" action="/stays" method="get">' +
           '<span class="et-search__icon">' + svg('search') + '</span>' +
           '<label class="et-visually-hidden" for="et-search-input">Search hotels, chalets, destinations and tickets</label>' +
           '<input class="et-search__input" id="et-search-input" name="q" type="search" autocomplete="off" spellcheck="false" ' +
@@ -257,7 +257,7 @@
       list.append(empty);
     }
 
-    var all = option('et-search-option-' + index, 'stays.html?q=' + encodeURIComponent(query), 'all',
+    var all = option('et-search-option-' + index, '/stays?q=' + encodeURIComponent(query), 'all',
       'See all stays for “' + query + '”', 'Hotels and chalets that match your search', '');
     all.classList.add('et-search__result--all');
     list.append(all);

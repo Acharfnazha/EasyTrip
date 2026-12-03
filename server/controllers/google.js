@@ -5,7 +5,7 @@ import { googleIsSetUp, googleLoginUrl, readGoogleProfile } from "../utils/googl
 import { startCodeStep } from "./auth.js";
 
 function backToLogin(res, reason) {
-  res.redirect("/login.html?google=" + reason);
+  res.redirect("/login?google=" + reason);
 }
 
 function namesFrom(profile, email) {
@@ -83,5 +83,5 @@ export async function callback(req, res) {
   if (!step) {
     return backToLogin(res, "code-not-sent");
   }
-  res.redirect("/login.html?step=code");
+  res.redirect("/login?step=code");
 }
