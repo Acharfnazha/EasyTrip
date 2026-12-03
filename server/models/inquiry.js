@@ -1,8 +1,5 @@
-// MODEL: the only file that talks to the "inquiries" table (the contact messages) and the
-// "inquiry_replies" table (the admins' answers). One message has many replies.
 import db, { escapeLike } from "../utils/database.js";
 
-// Saves a contact message. userId is null for a visitor. Returns the new message's id.
 export async function create(inquiry) {
   const [result] = await db.execute(
     `INSERT INTO inquiries (user_id, name, email, phone, topic, message)
@@ -12,9 +9,6 @@ export async function create(inquiry) {
   return result.insertId;
 }
 
-// The messages a user sent while logged in, newest first, each with its replies (oldest first).
-// Two queries: the messages, then the replies to all of them. The replies are then put under
-// their message by inquiry_id.
 export async function findByUser(userId) {
   const [messages] = await db.execute(
     `SELECT inquiry_id, topic, message, status, created_at
@@ -38,7 +32,6 @@ export async function findByUser(userId) {
   }));
 }
 
-// The WHERE part of the admin's list. Every value gets a ? placeholder.
 function buildWhere(filters) {
   const conditions = [];
   const values = [];
@@ -54,8 +47,6 @@ function buildWhere(filters) {
   return { where: conditions.length > 0 ? "WHERE " + conditions.join(" AND ") : "", values };
 }
 
-// One page of messages for the admin, newest first, with how many replies each one has (a
-// subquery), and how many messages match in total (for the page count).
 export async function findAll(filters) {
   const { where, values } = buildWhere(filters);
   const offset = (filters.page - 1) * filters.limit;
@@ -74,8 +65,6 @@ export async function findAll(filters) {
   return { rows: rows, total: countRows[0].total };
 }
 
-// One message with its replies and the first name of the admin who wrote each reply (LEFT JOIN:
-// a reply stays when its admin account is deleted). undefined when there is no such message.
 export async function findById(inquiryId) {
   const [rows] = await db.execute(
     `SELECT inquiry_id, user_id, name, email, phone, topic, message, status, created_at
@@ -95,9 +84,6 @@ export async function findById(inquiryId) {
   return { ...rows[0], replies: replies };
 }
 
-// Saves an admin's reply and marks the message "answered". The two changes are one TRANSACTION:
-// both are saved, or (after an error) neither, so a message is never "answered" without a reply.
-// A transaction needs one connection for all its queries, so it takes one from the pool.
 export async function addReply(inquiryId, adminId, message) {
   const connection = await db.getConnection();
   try {
@@ -113,7 +99,7 @@ export async function addReply(inquiryId, adminId, message) {
     await connection.rollback();
     throw error;
   } finally {
-    connection.release(); // Back to the pool, also after an error.
+    connection.release();
   }
 }
 
@@ -122,7 +108,6 @@ export async function setStatus(inquiryId, status) {
   return result.affectedRows > 0;
 }
 
-// Deletes a message; its replies go with it (ON DELETE CASCADE).
 export async function deleteById(inquiryId) {
   const [result] = await db.execute("DELETE FROM inquiries WHERE inquiry_id = ?", [inquiryId]);
   return result.affectedRows > 0;

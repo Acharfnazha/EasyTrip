@@ -1,6 +1,3 @@
-/* Buying a ticket with credit, in the summary of flight.html and bus-train.html
-   (js/ticket-buy.js). It is loaded after the page's own stylesheet. */
-
 .ticket-buy {
   display: grid;
   gap: 16px;
@@ -8,16 +5,14 @@
   padding: 20px;
   border: 1px solid var(--et-line);
   border-radius: var(--et-radius);
-  background: #fff;
+  background: var(--et-surface);
 }
 
-/* Several boxes here set "display", which would show an element that has the hidden attribute. */
 .ticket-buy[hidden],
 .ticket-buy [hidden] {
   display: none;
 }
 
-/* The fare and what it leaves of the credit, like a receipt. */
 .ticket-buy__sum {
   display: grid;
   gap: 10px;
@@ -51,7 +46,7 @@
 
 .ticket-buy__left dt,
 .ticket-buy__left dd {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-weight: 700;
 }
 
@@ -73,12 +68,12 @@
 
 .ticket-buy__status--error {
   border-color: #b42318;
-  background: #fef3f2;
+  background: light-dark(#fef3f2, #2a1d1c);
 }
 
 .ticket-buy__status--success {
   border-color: #067647;
-  background: #ecfdf3;
+  background: light-dark(#ecfdf3, #15231c);
 }
 
 .ticket-buy__actions {
@@ -102,15 +97,14 @@
   }
 }
 
-/* An admin's discount on tickets, and the total after it. */
 .ticket-buy__discount dt,
 .ticket-buy__discount dd {
-  color: #0b6b3a;
+  color: light-dark(#0b6b3a, #81d39c);
   font-weight: 600;
 }
 
 .ticket-buy__final dt,
 .ticket-buy__final dd {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-weight: 700;
 }

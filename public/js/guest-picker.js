@@ -1,7 +1,3 @@
-// Guests and travelers fields in the search forms: clicking the field opens a short list (1 to 5),
-// and any other number up to the field's max (9) can be typed. Without this script the field is a
-// plain number field, so the forms still work.
-//   <input type="number" min="1" max="9" value="2" data-guest-picker="guest">
 (function () {
   'use strict';
 
@@ -91,7 +87,6 @@
       fire();
     }
 
-    // A typed number is kept between min and max; letters or an empty field go back to the last good value.
     var lastGood = input.value || String(input.defaultValue || '');
     input.addEventListener('change', function () {
       if (input.value === '') return;
@@ -112,7 +107,6 @@
 
     input.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        // The arrows move in the list (instead of the number field's own +1 / -1).
         e.preventDefault();
         if (list.hidden) { open(); return; }
         var next = e.key === 'ArrowDown' ? active + 1 : active - 1;
@@ -130,16 +124,13 @@
       }
     });
 
-    // pointerdown (not click): the field keeps the focus, so blur doesn't close the list first.
     list.addEventListener('pointerdown', function (e) {
       e.preventDefault();
       var option = e.target.closest('.guest-picker__option');
       if (option) choose(option.dataset.value);
-      // "More than 5": the number in the field is selected, ready to be typed over.
       else if (e.target === hint) { close(); input.select(); }
     });
 
-    // The mouse wheel shouldn't change the number while scrolling the page.
     input.addEventListener('wheel', function () { if (document.activeElement === input) input.blur(); }, { passive: true });
   }
 

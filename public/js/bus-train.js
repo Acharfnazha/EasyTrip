@@ -1,5 +1,3 @@
-// Bus & train route planner: validation and a summary of the route (there is no real transport data).
-// The summary's ticket can then be bought with credit: that part is js/ticket-buy.js.
 (function () {
   'use strict';
 
@@ -12,7 +10,6 @@
       options: { standard: 'Standard class', first: 'First class', sleeper: 'Sleeper' } }
   };
 
-  // Today's date in the visitor's own time zone, as YYYY-MM-DD (the date input format).
   function todayISO() {
     var d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -160,8 +157,6 @@
       fields.return.min = fields.depart.value && fields.depart.value >= today ? fields.depart.value : today;
     }
 
-    // While a button is being pressed, skip blur validation: a new error message would
-    // shift the layout and the click could miss the button.
     var pressingButton = false;
     form.addEventListener('pointerdown', function (event) {
       if (event.target.closest('button')) pressingButton = true;
@@ -248,7 +243,6 @@
         classLabel: cfg.label,
         classValue: cfg.options[fields[cfg.field].value] || '',
         prefs: prefs.length ? prefs.join(', ') : 'None selected',
-        // The same plan in the form the server expects (POST /api/tickets).
         ticket: {
           type: mode,
           origin: fields.from.value.trim().replace(/\s+/g, ' '),
@@ -282,7 +276,6 @@
       var returnRow = s('[data-summary-return-row]');
       if (returnRow) returnRow.hidden = !plan.round;
 
-      // Text nodes, not innerHTML: this is the visitor's own input.
       var route = s('[data-summary-route]');
       if (route) {
         route.textContent = '';
@@ -304,7 +297,6 @@
       var smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       summary.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
       if (heading) heading.focus({ preventScroll: true });
-      // js/ticket-buy.js shows the fare of this ticket and the "Buy with my credit" button.
       document.dispatchEvent(new CustomEvent('easytrip:plan-ready', { detail: plan.ticket }));
     }
 
@@ -313,7 +305,6 @@
       var stale = summary.querySelector('[data-summary-stale]');
       var same = JSON.stringify(readPlan()) === lastSummary;
       if (stale) stale.hidden = same;
-      // The summary no longer matches the form, so the ticket can't be bought until it is reviewed.
       document.dispatchEvent(new CustomEvent('easytrip:plan-stale', { detail: { stale: !same } }));
     }
     form.addEventListener('input', markStale);
@@ -331,10 +322,6 @@
     updateDateLimits();
     fillFromAddress();
 
-    // The home page's search opens this page with the journey in the address, like
-    // bus-train.html?mode=train&from=Paris&to=Lyon&depart=2027-03-01&travelers=2.
-    // The form is filled, and when everything needed is there, the summary and the fare show
-    // at once.
     function fillFromAddress() {
       var params = new URLSearchParams(window.location.search);
       if (!params.get('from') && !params.get('to')) return;
@@ -347,7 +334,6 @@
       fields.return.value = params.get('return') || '';
       var travelers = Number(params.get('travelers'));
       if (Number.isInteger(travelers) && travelers >= 1 && travelers <= MAX_TRAVELERS) fields.travelers.value = String(travelers);
-      // The cheapest class, which the user can change in the form.
       fields[CLASS_FIELDS[mode].field].value = 'standard';
       Array.prototype.forEach.call(tripInputs, function (radio) { radio.checked = radio.value === (fields.return.value ? 'round' : 'oneway'); });
       applyTripType();

@@ -1,11 +1,7 @@
-// CONTROLLER for the destinations. Anyone can read the list (the admin's stay form uses it to
-// choose where a hotel or chalet is). Only an admin can add, edit and delete them: those routes
-// are in routes/admin.js, behind isAuth and isAdmin.
 import * as Destination from "../models/destination.js";
 import { checkDestination } from "../validators/admin.js";
 import { hasErrors, readPositiveInt } from "../validators/common.js";
 
-// Written like on the stay cards: "Faraya, Lebanon", or "Maldives".
 function destinationJson(row) {
   const destination = {
     id: row.dest_id,
@@ -18,13 +14,10 @@ function destinationJson(row) {
   return destination;
 }
 
-// GET /api/destinations
 export async function listDestinations(req, res) {
   const rows = await Destination.findAll();
   res.json({ destinations: rows.map(destinationJson) });
 }
-
-// ---------- For the admin ----------
 
 const TAKEN = {
   error: "Please correct the highlighted fields.",
@@ -37,13 +30,11 @@ function readId(req, res) {
   return id;
 }
 
-// GET /api/admin/destinations: every destination, with how many stays it has.
 export async function listForAdmin(req, res) {
   const rows = await Destination.findAllWithStays();
   res.json({ destinations: rows.map(destinationJson) });
 }
 
-// POST /api/admin/destinations  (JSON: name, country, season)
 export async function createDestination(req, res) {
   const { data, errors } = checkDestination(req.body || {});
   if (hasErrors(errors)) {
@@ -60,7 +51,6 @@ export async function createDestination(req, res) {
   res.status(201).json({ message: `${destinationJson(row).location} (${row.season}) was added.`, destination: destinationJson(row) });
 }
 
-// PUT /api/admin/destinations/:id  (JSON: name, country, season)
 export async function updateDestination(req, res) {
   const id = readId(req, res);
   if (!id) return;
@@ -80,7 +70,6 @@ export async function updateDestination(req, res) {
   res.json({ message: "The destination was saved. Its stays show the new name at once.", destination: destinationJson(row) });
 }
 
-// DELETE /api/admin/destinations/:id
 export async function deleteDestination(req, res) {
   const id = readId(req, res);
   if (!id) return;
@@ -89,7 +78,6 @@ export async function deleteDestination(req, res) {
       return res.status(404).json({ error: "This destination does not exist." });
     }
   } catch (error) {
-    // The foreign key (ON DELETE RESTRICT) keeps a destination that still has stays.
     if (error.code === "ER_ROW_IS_REFERENCED_2") {
       return res.status(409).json({ error: "This destination still has hotels or chalets. Move or delete them first." });
     }

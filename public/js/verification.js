@@ -1,16 +1,3 @@
-// "My account" page: identity verification. js/id-document.js tells this script which document is
-// saved (the event "easytrip:id-doc-changed"). The user then does the camera check:
-//   1. the camera starts, and face-api (open source, in public/vendor/face-api/) finds the face
-//      and its 68 points in each frame, in the browser;
-//   2. step by step, a cartoon shows the movement, then the camera opens; the page asks to
-//      look straight, turn left, turn right and move closer
-//      (js/liveness-pose.mjs decides when each movement is done) and keeps one photo of each;
-//   3. the user holds their document next to their face and takes the photo;
-//   4. they check the five photos and send them (POST /api/id-document/selfie).
-// A printed photo or a picture on a screen can't turn its head, so the four movement photos show
-// the admin that a real person was in front of the camera. Without a camera, one photo can be
-// uploaded instead; the admin then sees that there was no camera check.
-// Booking a stay and buying a ticket need a verified identity.
 (function () {
   'use strict';
 
@@ -45,38 +32,46 @@
   const selfieError = uploadForm.querySelector('[data-error-for="selfie"]');
 
   const MODELS = '/vendor/face-api/model';
-  const FRAME_WIDTH = 480; // the movement photos: small, they only need to show the head
-  const SELFIE_WIDTH = 1280; // the selfie with the document: big enough to read the document
-  const ARROWS = { left: '←', right: '→', closer: '⤢' }; // on the mirrored picture, left is on the left
+  const FRAME_WIDTH = 480;
+  const SELFIE_WIDTH = 1280;
+  const ARROWS = { left: '←', right: '→', closer: '⤢' };
   const CAPTIONS = { straight: 'Looking straight', left: 'Turned left', right: 'Turned right', closer: 'Closer', selfie: 'With your document' };
   const BADGES = {
-    none: 'Not verified', unverified: 'Not verified', pending: 'Waiting for our check',
-    verified: 'Verified', rejected: 'Not accepted'
+    none: 'Not Started', unverified: 'In Progress', processing: 'Processing', pending: 'Manual Review Required',
+    info_required: 'Additional Information Required', verified: 'Identity Verified', rejected: 'Rejected'
   };
+  const consentBox = q('[data-biometric-consent]');
+  const consentError = q('[data-biometric-consent-error]');
 
-  let faceapi = null; // the library, loaded the first time the camera check starts
-  let rules = null; // js/liveness-pose.mjs
+  function hasConsent() {
+    if (!consentBox || consentBox.checked) {
+      if (consentError) consentError.hidden = true;
+      return true;
+    }
+    consentError.textContent = 'Please confirm that you agree to the processing of your face images for identity verification.';
+    consentError.hidden = false;
+    consentBox.focus();
+    return false;
+  }
+
+  let faceapi = null;
+  let rules = null;
   let stream = null;
   let running = false;
   let tracker = null;
   let lastPose = null;
   let stepStarted = 0;
-  let photos = {}; // { straight: Blob, left: Blob, right: Blob, closer: Blob, selfie: Blob }
+  let photos = {};
   let photoUrls = [];
 
-  // The last step: the document's photo is a face too. When a second, smaller face is seen next to
-  // the user's face for a moment, the document is held up: a countdown starts and the photo is taken
-  // by itself. "Take the photo" still works at any time.
-  const DOC_FRAMES_NEEDED = 4; // frames in a row with the document seen, before the countdown
-  const DOC_MISSES_ALLOWED = 4; // frames without it before the countdown stops
+  const DOC_FRAMES_NEEDED = 4;
+  const DOC_MISSES_ALLOWED = 4;
   const COUNTDOWN_SECONDS = 3;
   let faceSeen = false;
   let docHits = 0;
   let docMisses = 0;
-  let countdownStart = 0; // 0: no countdown
+  let countdownStart = 0;
   let shooting = false;
-
-  // ---------- Messages ----------
 
   function showMessage(textValue, kind) {
     message.textContent = textValue;
@@ -95,8 +90,6 @@
     return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   }
 
-  // ---------- The card, for the saved document ----------
-
   function showPart(part) {
     intro.hidden = part !== 'intro';
     camera.hidden = part !== 'camera';
@@ -104,7 +97,6 @@
     uploadBox.hidden = part === 'camera';
   }
 
-  // The 'Identity verified' card: what was checked, and when.
   function showApproved(doc) {
     const name = doc.documentTypeName || 'document';
     q('[data-approved-text]').textContent = 'Our team checked your photos and your ' + name + '. ' +
@@ -114,11 +106,9 @@
     q('[data-approved-date]').textContent = doc.reviewedAt ? 'Verified on ' + formatDate(doc.reviewedAt) : 'Verified';
   }
 
-  // Shows the verification for the saved document, or for no document (doc is null).
   function show(doc) {
     stopCamera();
     const status = doc ? doc.status : 'none';
-    // Approved: the celebration card takes the place of the badge and the text.
     approved.hidden = status !== 'verified';
     badge.hidden = status === 'verified';
     text.hidden = status === 'verified';
@@ -145,11 +135,18 @@
       box.hidden = true;
       return;
     }
-    if (status === 'pending') {
+    if (status === 'pending' || status === 'processing') {
       text.textContent = 'Your ' + (doc.livenessChecked ? 'camera check was' : 'selfie was') + ' sent' +
         (doc.submittedAt ? ' on ' + formatDate(doc.submittedAt) : '') +
-        '. Our team will check it with your ' + doc.documentTypeName + ', usually within a day, and email you. ' +
-        'You can do it again if a photo was not clear.';
+        '. Our automated checks are done and our team is now reviewing it with your ' + doc.documentTypeName +
+        ', usually within one business day. We will email you the result.';
+      box.hidden = true;
+      return;
+    }
+    if (status === 'info_required') {
+      const need = (doc.reviewNote || '').trim();
+      text.textContent = 'Our team needs more information to verify your identity' + (need ? ': ' + need + (/[.!?]$/.test(need) ? '' : '.') : '.') +
+        ' Do the camera check again, or scan your document again if that is what was asked.';
       box.hidden = false;
       return;
     }
@@ -170,8 +167,6 @@
     show(event.detail);
   });
 
-  // ---------- The camera ----------
-
   function stopCamera() {
     running = false;
     stopCountdown();
@@ -188,8 +183,6 @@
     photos = {};
   }
 
-  // The camera's picture as a JPG, at most maxWidth wide. It is drawn as the camera sees it
-  // (not mirrored), so the document's text reads the right way.
   function capture(maxWidth) {
     const scale = Math.min(1, maxWidth / video.videoWidth);
     const canvas = document.createElement('canvas');
@@ -203,14 +196,6 @@
     countdownStart = 0;
     count.textContent = '';
   }
-
-  // ---------- One step at a time ----------
-  // Each step has two phases in the same card: "guide" (the cartoon shows the movement, and the
-  // camera opens by itself after GUIDE_MS, or at once with "I'm ready") and "action" (the camera:
-  // the movement is checked, and its photo kept). When a step is done, "Step done" shows for a
-  // moment, then the next step's guide. If a step isn't done after HESITATION_MS, the guide plays
-  // again ("again"), then the camera opens again. The camera keeps running the whole time; faces
-  // are only looked for in the "action" phase.
 
   const STEPS = [
     {
@@ -240,10 +225,10 @@
         'or press "Take the photo".'
     }
   ];
-  const GUIDE_MS = 4500; // the guide plays this long, then the camera opens
-  const HESITATION_MS = { movement: 12000, document: 16000 }; // then the guide plays again
-  const BADGE_FROM_MS = 5000; // "Guide again in 5s" shows in the last 5 seconds
-  const DONE_MS = 900; // "Step done" shows this long
+  const GUIDE_MS = 4500;
+  const HESITATION_MS = { movement: 12000, document: 16000 };
+  const BADGE_FROM_MS = 5000;
+  const DONE_MS = 900;
 
   const flow = q('[data-live-flow]');
   const stepCount = q('[data-flow-count]');
@@ -252,9 +237,9 @@
   const badgeLeft = q('[data-flow-badge]');
   const goButton = q('[data-flow-go]');
   const replayButton = q('[data-flow-replay]');
-  let phase = 'guide'; // guide, again, action or done
+  let phase = 'guide';
   let phaseStarted = 0;
-  let clock = 0; // the timer that counts the guide's seconds and the hesitation
+  let clock = 0;
   let doneTimer = 0;
 
   function stepIndex() {
@@ -281,7 +266,6 @@
     clockTick();
   }
 
-  // The guide for the current step. again: it plays again because the step took long.
   function showGuide(again) {
     const index = stepIndex();
     const step = STEPS[index];
@@ -300,7 +284,6 @@
     setPhase(again ? 'again' : 'guide');
   }
 
-  // The camera, for the current step.
   function showAction() {
     const index = stepIndex();
     const step = STEPS[index];
@@ -325,7 +308,6 @@
     (tracker.step ? replayButton : shootButton).focus();
   }
 
-  // A movement is done: its photo is kept; "Step done", then the next step's guide.
   function stepDone() {
     arrow.textContent = '';
     hint.textContent = '';
@@ -336,8 +318,6 @@
     }, DONE_MS);
   }
 
-  // Four times a second: the guide's seconds before the camera opens, and in the camera the
-  // seconds before the guide plays again.
   function clockTick() {
     clearTimeout(clock);
     if (!running) return;
@@ -356,7 +336,6 @@
       pill.textContent = 'Your turn';
       if (bar) bar.style.width = '100%';
       const limit = tracker.step ? HESITATION_MS.movement : HESITATION_MS.document;
-      // Not while the movement is being held, or while the document is seen.
       const busy = oval.classList.contains('is-matching') || countdownStart || shooting;
       if (busy) phaseStarted = Date.now() - Math.min(spent, limit - BADGE_FROM_MS);
       const left = limit - (Date.now() - phaseStarted);
@@ -375,8 +354,6 @@
   goButton.addEventListener('click', showAction);
   replayButton.addEventListener('click', function () { showGuide(true); });
 
-  // Is the document held up? Among the faces found, the biggest is the user's. The document's photo
-  // is a smaller face next to it (not on it), at about the same height.
   function documentNextToFace(boxes) {
     if (boxes.length < 2) return false;
     const sorted = boxes.slice().sort(function (a, b) { return b.height - a.height; });
@@ -389,27 +366,24 @@
     });
   }
 
-  // The photo with the document: taken by the button or by the countdown.
   async function takeDocumentPhoto() {
     if (shooting) return;
     shooting = true;
     stopCountdown();
     flash.classList.remove('is-on');
-    void flash.offsetWidth; // restarts the flash animation
+    void flash.offsetWidth;
     flash.classList.add('is-on');
     photos.selfie = await capture(SELFIE_WIDTH);
-    running = false; // no more frames
-    await new Promise(function (resolve) { setTimeout(resolve, 450); }); // the flash is seen
+    running = false;
+    await new Promise(function (resolve) { setTimeout(resolve, 450); });
     shooting = false;
     stopCamera();
     showReview();
   }
 
-  // One frame of the last step: is the face seen, and the document next to it?
   async function documentTick() {
     let boxes = [];
     try {
-      // A bigger input finds the small face of the document's photo.
       const found = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 512, scoreThreshold: 0.35 }));
       boxes = found.map(function (detection) { return detection.box; });
     } catch (err) {
@@ -451,7 +425,6 @@
     }
   }
 
-  // One frame: find the face, give its pose to the tracker, keep the photo when a movement is done.
   async function tick() {
     if (!running) return;
     if (phase !== 'action') {
@@ -487,7 +460,6 @@
     setTimeout(tick, 100);
   }
 
-  // onlyDocument: retake only the photo with the document, and keep the four movement photos.
   async function startCamera(onlyDocument) {
     showMessage('');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -517,15 +489,11 @@
     stepsList.querySelectorAll('li').forEach(function (li) { li.className = ''; });
 
     try {
-      // The library and the two small models are on this server: nothing is downloaded from
-      // anywhere else, and the camera's picture never leaves the browser until "Send".
       if (!faceapi) {
         const loaded = await Promise.all([import('/vendor/face-api/face-api.esm.js'), import('/js/liveness-pose.mjs')]);
         faceapi = loaded[0];
         rules = loaded[1];
         say.textContent = 'Preparing the face check...';
-        // The graphics card (WebGL) is fast. Without one, the processor does the work: slower,
-        // but it needs no extra file (the library's other choice, WebAssembly, would).
         let backend = false;
         try { backend = await faceapi.tf.setBackend('webgl'); } catch (err) { backend = false; }
         if (!backend) await faceapi.tf.setBackend('cpu');
@@ -553,7 +521,6 @@
 
     video.srcObject = stream;
     await video.play().catch(function () {});
-    // With the movements already done, the camera opens on the last step (no step left).
     tracker = onlyDocument ? { step: null } : rules.createTracker();
     running = true;
     showGuide(false);
@@ -585,10 +552,7 @@
     takeDocumentPhoto();
   });
 
-  // Don't keep the camera on when the user leaves the page.
   window.addEventListener('pagehide', stopCamera);
-
-  // ---------- Check and send ----------
 
   function showReview() {
     photoUrls.forEach(function (url) { URL.revokeObjectURL(url); });
@@ -610,7 +574,6 @@
     reviewTitle.focus();
   }
 
-  // Sends the photos (FormData: multipart/form-data) and shows the answer.
   async function send(data, button, label) {
     showMessage('');
     button.disabled = true;
@@ -648,13 +611,13 @@
   }
 
   sendButton.addEventListener('click', function () {
+    if (!hasConsent()) return;
     const data = new FormData();
+    data.append('consent', 'true');
     data.append('selfie', photos.selfie, 'selfie.jpg');
     ['straight', 'left', 'right', 'closer'].forEach(function (id) { data.append(id, photos[id], id + '.jpg'); });
     send(data, sendButton, 'Send my photos');
   });
-
-  // ---------- Without a camera: one uploaded photo ----------
 
   uploadForm.elements.selfie.addEventListener('change', function () { setSelfieError(''); });
 
@@ -671,6 +634,9 @@
       uploadForm.elements.selfie.focus();
       return;
     }
-    send(new FormData(uploadForm), uploadButton, 'Send this photo');
+    if (!hasConsent()) return;
+    const data = new FormData(uploadForm);
+    data.append('consent', 'true');
+    send(data, uploadButton, 'Send this photo');
   });
 })();

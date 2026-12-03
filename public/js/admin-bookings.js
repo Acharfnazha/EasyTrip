@@ -1,6 +1,3 @@
-// Admin page: the bookings. It uses GET /api/admin/bookings (the table) and
-// PATCH /api/admin/bookings/:id to confirm a pending booking or to cancel one. Cancelling gives
-// the customer's credit back. The server only accepts these from an admin.
 (function () {
   'use strict';
 
@@ -9,7 +6,10 @@
 
   const PAGE_SIZE = 10;
   const TYPING_DELAY = 300;
-  const STATUSES = { pending: 'Pending', confirmed: 'Confirmed', cancelled: 'Cancelled' };
+  const STATUSES = {
+    pending: 'Awaiting confirmation', confirmed: 'Confirmed', rejected: 'Rejected', cancelled: 'Cancelled',
+    completed: 'Completed', refunded: 'Refunded'
+  };
 
   const q = function (sel) { return panel.querySelector(sel); };
   const rows = q('[data-booking-rows]');
@@ -22,7 +22,7 @@
   const filters = q('[data-booking-filters]');
 
   let page = 1;
-  let requestNumber = 0; // Only the answer to the newest list request is shown.
+  let requestNumber = 0;
   let typingTimer = null;
 
   function element(tag, className, content) {
@@ -37,7 +37,6 @@
     return '$' + amount.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
 
-  // A booking's dates are plain days ("2027-01-18"), so they are read as local days.
   function showDay(iso) {
     return new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
@@ -54,7 +53,6 @@
     status.hidden = false;
   }
 
-  // Sends a request and returns { response, result }, or null when the server can't be reached.
   async function call(url, options) {
     try {
       const response = await fetch(url, options);
@@ -71,7 +69,6 @@
     return answer.result.error || fallback;
   }
 
-  // A small button whose hidden text says which booking it is for.
   function rowButton(label, booking, extraClass) {
     const button = element('button', 'et-btn et-btn--outline admin-btn' + (extraClass ? ' ' + extraClass : ''));
     button.type = 'button';
@@ -96,19 +93,31 @@
 
     const total = element('td', 'credit-amount');
     total.append(element('span', 'admin-table__name', money(booking.total)));
-    // A booking made before credit existed was not paid with credit, so it has no refund.
-    total.append(element('span', 'admin-table__sub', booking.paidWithCredit === null ? 'Not paid with credit' : 'Paid with credit'));
+    total.append(element('span', 'admin-table__sub', booking.paymentLabel || (booking.paidWithCredit === null ? 'Not paid' : 'Paid from wallet')));
+    if (booking.reference) total.append(element('span', 'admin-table__sub', 'Ref. ' + booking.reference));
 
     const statusCell = document.createElement('td');
     statusCell.append(element('span', 'messages-badge messages-badge--' + booking.status, STATUSES[booking.status]));
 
     const actions = element('td', 'admin-table__actions');
+    if (booking.invoice) {
+      const invoiceLink = element('a', 'et-btn et-btn--outline admin-btn', 'Invoice');
+      invoiceLink.href = '/api/invoices/' + booking.invoice.id + '/pdf';
+      invoiceLink.target = '_blank';
+      invoiceLink.rel = 'noopener';
+      actions.append(invoiceLink);
+    }
     if (booking.status === 'pending') {
       const confirmButton = rowButton('Confirm', booking);
       confirmButton.addEventListener('click', function () { change(booking, 'confirmed'); });
       actions.append(confirmButton);
     }
-    if (booking.status !== 'cancelled') {
+    if (booking.status === 'pending') {
+      const rejectButton = rowButton('Reject', booking, 'admin-btn--danger');
+      rejectButton.addEventListener('click', function () { change(booking, 'rejected'); });
+      actions.append(rejectButton);
+    }
+    if (booking.status === 'confirmed') {
       const cancelButton = rowButton('Cancel', booking, 'admin-btn--danger');
       cancelButton.addEventListener('click', function () { change(booking, 'cancelled'); });
       actions.append(cancelButton);
@@ -133,7 +142,6 @@
     }
     const result = answer.result;
     const total = result.pagination.total;
-    // The status filter can empty the last page after a change: show the page before it.
     if (result.bookings.length === 0 && total > 0) {
       page = result.pagination.totalPages;
       return load();
@@ -149,28 +157,33 @@
   }
 
   async function change(booking, newStatus) {
-    if (newStatus === 'cancelled') {
+    let note = '';
+    if (newStatus === 'rejected') {
+      note = window.prompt('Why can\'t ' + '"' + booking.stay.name + '"' + ' be confirmed? The customer receives this reason, and the reserved amount is released.', 'Not available on these dates');
+      if (note === null) return;
+      if (!note.trim()) return show('A reason is needed to reject a request.', 'error');
+    } else if (newStatus === 'confirmed') {
+      if (!window.confirm('Confirm ' + '"' + booking.stay.name + '"' + '? The payment is captured, an invoice is issued and emailed to the customer.')) return;
+    } else if (newStatus === 'cancelled') {
       const refund = booking.paidWithCredit === null
         ? 'It was not paid with credit, so nothing is refunded.'
-        : money(booking.paidWithCredit) + ' goes back to ' + booking.user.name + "'s credit.";
+        : money(booking.paidWithCredit) + ' is refunded to ' + booking.user.name + "'s wallet.";
       if (!window.confirm('Cancel the booking of "' + booking.stay.name + '"? ' + refund)) return;
     }
 
     const answer = await call('/api/admin/bookings/' + booking.id, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: newStatus })
+      body: JSON.stringify({ status: newStatus, note: note })
     });
-    // The table is drawn again either way: after an error it shows what the server has.
     await load();
     if (answer && answer.response.ok) {
       show(answer.result.message, 'success');
-      // The totals, the charts and the customers' credit change too.
       document.dispatchEvent(new CustomEvent('easytrip:bookings-changed'));
     } else {
       show(problem(answer, 'The booking could not be changed.'), 'error');
     }
-    status.focus(); // The row's buttons were redrawn, so the focus goes to the message.
+    status.focus();
   }
 
   filters.addEventListener('submit', function (event) { event.preventDefault(); });
@@ -182,6 +195,5 @@
   prevButton.addEventListener('click', function () { page -= 1; load(); });
   nextButton.addEventListener('click', function () { page += 1; load(); });
 
-  // Start once account.js has checked that an admin is logged in.
   document.addEventListener('easytrip:admin-ready', load);
 })();

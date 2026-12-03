@@ -1,28 +1,21 @@
-// Checks the search, filter, sort and page values that the stays list receives in the URL,
-// for example /api/stays?type=chalet&q=Lebanon&maxPrice=300&sort=price-asc&page=2&limit=9
 import { readText, readPositiveInt, isRealDate, today } from "./common.js";
 import { nightsBetween, MAX_NIGHTS } from "./bookings.js";
 
 const SEASONS = ["winter", "spring", "summer", "autumn"];
 
-// The allowed values. They are the same as the ENUMs in database/schema.sql and the
-// options in the filter forms of hotels.html and chalets.html.
 const TYPES = ["hotel", "chalet"];
 const SETTINGS = ["mountain", "coastal", "countryside", "forest", "desert", "tropical"];
 const SORTS = ["recommended", "price-asc", "price-desc", "name-asc"];
 
 const DEFAULT_LIMIT = 12;
-const MAX_LIMIT = 50; // So nobody can ask for the whole table in one request.
+const MAX_LIMIT = 50;
 
-// Reads a price like "300" or "299.50". Returns null when it is missing, NaN when it is wrong.
 function readPrice(value) {
   const text = readText(value);
   if (text === "") return null;
   return /^[0-9]{1,6}(\.[0-9]{1,2})?$/.test(text) ? Number(text) : NaN;
 }
 
-// Returns the clean filters and one message per wrong value (an empty errors object means valid).
-// A filter that is missing means "no filter".
 export function checkStayFilters(query) {
   const data = {
     type: readText(query.type),
@@ -30,7 +23,6 @@ export function checkStayFilters(query) {
     setting: readText(query.setting),
     minPrice: readPrice(query.minPrice),
     maxPrice: readPrice(query.maxPrice),
-    // A season (the destination's), and dates: only the stays free on every night between them.
     season: readText(query.season),
     start: readText(query.start),
     end: readText(query.end),
@@ -61,7 +53,6 @@ export function checkStayFilters(query) {
   if (data.season && !SEASONS.includes(data.season)) {
     errors.season = "season must be one of: " + SEASONS.join(", ") + ".";
   }
-  // The dates come together, or not at all.
   if (data.start || data.end) {
     if (!isRealDate(data.start)) errors.start = "start must be a date, like 2027-01-18.";
     else if (data.start < today()) errors.start = "start can't be in the past.";
@@ -87,9 +78,6 @@ export function checkStayFilters(query) {
 
 const MAX_PRICE = 10000;
 
-// Checks the admin's form to add or edit a stay. The lengths are the column sizes in
-// database/schema.sql. imageRequired is true when adding (a new stay needs an image) and
-// false when editing (no new image keeps the old one).
 export function checkStayForm(body, file, imageRequired) {
   const data = {
     name: readText(body.name),
@@ -100,8 +88,17 @@ export function checkStayForm(body, file, imageRequired) {
     price: readPrice(body.price),
     description: readText(body.description),
     imageAlt: readText(body.imageAlt),
+    maxGuests: body.maxGuests === undefined || body.maxGuests === "" ? 9 : readPositiveInt(body.maxGuests),
+    cancellationPolicy: readText(body.cancellationPolicy).replace(/\s+/g, " "),
+    checkInTime: readText(body.checkInTime),
+    checkOutTime: readText(body.checkOutTime),
   };
   const errors = {};
+  if (!data.maxGuests || data.maxGuests > 9) errors.maxGuests = "Choose from 1 to 9 guests.";
+  if (data.cancellationPolicy.length > 255) errors.cancellationPolicy = "The cancellation policy must be 255 characters or fewer.";
+  for (const key of ["checkInTime", "checkOutTime"]) {
+    if (data[key] && !/^([01]\d|2[0-3]):[0-5]\d$/.test(data[key])) errors[key] = "Enter a time like 14:00, or leave it empty.";
+  }
 
   if (!data.name) errors.name = "Enter the name of the stay.";
   else if (data.name.length > 100) errors.name = "The name must be 100 characters or fewer.";
@@ -110,8 +107,6 @@ export function checkStayForm(body, file, imageRequired) {
 
   if (!data.destId) errors.destId = "Choose a destination.";
 
-  // Only chalets have a category ("Cabin") and a setting ("mountain"), for the "Cabin · Mountain"
-  // label and the Setting filter. Hotels save NULL in both columns.
   if (data.type === "chalet") {
     if (!data.category) errors.category = "Enter the kind of chalet, for example Cabin or Villa.";
     else if (data.category.length > 30) errors.category = "The kind must be 30 characters or fewer.";

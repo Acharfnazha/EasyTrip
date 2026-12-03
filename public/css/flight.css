@@ -1,9 +1,7 @@
-/* Flights page (flight.html) */
-
 .flight-page {
   --flight-sky: #000f33;
-  --flight-error: #b42318;
-  --flight-surface: #f3f8fb;
+  --flight-error: light-dark(#b42318, #ff9c8c);
+  --flight-surface: light-dark(#f3f8fb, #0a1119);
 }
 
 .flight-section-head {
@@ -13,7 +11,7 @@
 
 .flight-section-head__title {
   margin: 0 0 8px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(1.6rem, 1.2rem + 1.3vw, 2.25rem);
   font-weight: 700;
@@ -23,7 +21,7 @@
 
 .flight-section-head__text {
   margin: 0;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
   font-size: 17px;
 }
 
@@ -31,14 +29,14 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .flight-text-link:hover {
-  color: var(--et-primary-hover);
+  color: var(--et-primary-hover-fg);
 }
 
 .flight-hero {
@@ -141,7 +139,7 @@
   padding: 32px;
   border: 1px solid var(--et-line);
   border-radius: 20px;
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .flight-planner__required-note {
@@ -175,9 +173,9 @@
 .flight-planner__segments {
   display: inline-flex;
   padding: 4px;
-  border: 1px solid #7a8ca3;
+  border: 1px solid light-dark(#7a8ca3, #4e5f74);
   border-radius: 12px;
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .flight-planner__segment {
@@ -249,19 +247,19 @@
   width: 100%;
   min-height: 50px;
   padding: 0 14px;
-  border: 1px solid #7a8ca3;
+  border: 1px solid light-dark(#7a8ca3, #4e5f74);
   border-radius: 10px;
-  background: #fff;
+  background: var(--et-surface);
   color: var(--et-ink);
-  font: 16px/1.2 var(--et-font);   /* 16px stops iOS zooming into the field */
+  font: 16px/1.2 var(--et-font);
 }
 
 .flight-planner__input:hover {
-  border-color: var(--et-royal);
+  border-color: var(--et-royal-line);
 }
 
 .flight-planner__input::placeholder {
-  color: #6b778c;
+  color: light-dark(#6b778c, #8e98ab);
 }
 
 .flight-planner__input[aria-invalid="true"] {
@@ -275,10 +273,10 @@
   height: 48px;
   margin-top: 29px;
   padding: 0;
-  border: 1px solid #7a8ca3;
+  border: 1px solid light-dark(#7a8ca3, #4e5f74);
   border-radius: 50%;
-  background: #fff;
-  color: var(--et-navy);
+  background: var(--et-surface);
+  color: var(--et-navy-fg);
   cursor: pointer;
   transition: background-color .2s ease, border-color .2s ease;
 }
@@ -288,7 +286,7 @@
 }
 
 .flight-planner__swap:hover {
-  border-color: var(--et-royal);
+  border-color: var(--et-royal-line);
   background: var(--et-ice);
 }
 
@@ -383,7 +381,7 @@
   border: 1px solid var(--et-line);
   border-top: 4px solid var(--et-primary);
   border-radius: 20px;
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .flight-summary[hidden] {
@@ -392,7 +390,7 @@
 
 .flight-summary__title {
   margin: 0 0 6px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 24px;
   font-weight: 700;
@@ -428,7 +426,7 @@
 
 .flight-summary__details > div {
   padding: 14px 16px;
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .flight-summary__details > div[hidden] {
@@ -453,8 +451,8 @@
   padding: 12px 14px;
   border-left: 3px solid #b54708;
   border-radius: 8px;
-  background: #fffaeb;
-  color: #7a2e0e;
+  background: light-dark(#fffaeb, #231f13);
+  color: light-dark(#7a2e0e, #fda484);
   font-weight: 600;
 }
 
@@ -527,7 +525,7 @@
 
 .flight-steps__title {
   margin: 0 0 6px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 18px;
   font-weight: 700;
@@ -535,7 +533,7 @@
 
 .flight-steps__text {
   margin: 0;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
 }
 
 .flight-handoff {
@@ -549,7 +547,7 @@
 }
 
 .flight-handoff strong {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
 }
 
 .flight-inspire {
@@ -581,8 +579,8 @@
   overflow: hidden;
   border: 1px solid var(--et-line);
   border-radius: 14px;
-  background: #fff;
-  color: var(--et-navy);
+  background: var(--et-surface);
+  color: var(--et-navy-fg);
   font-weight: 600;
   transition: border-color .2s ease;
 }

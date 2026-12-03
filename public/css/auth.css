@@ -1,16 +1,13 @@
-/* Login, register, account and admin pages (login.html, register.html, account.html, admin.html) */
-
 .auth-page {
-  --auth-surface: #f3f8fb;
-  --auth-field-line: #7a8ca3;
-  --auth-error: #b42318;
-  --auth-error-bg: #fef3f2;
-  --auth-success: #067647;
-  --auth-success-bg: #ecfdf3;
+  --auth-surface: light-dark(#f3f8fb, #0a1119);
+  --auth-field-line: light-dark(#7a8ca3, #4e5f74);
+  --auth-error: light-dark(#b42318, #ff9c8c);
+  --auth-error-bg: light-dark(#fef3f2, #2a1d1c);
+  --auth-success: light-dark(#067647, #79d4a0);
+  --auth-success-bg: light-dark(#ecfdf3, #15231c);
   background: var(--auth-surface);
 }
 
-/* :where() keeps this rule weak, so the margins set on the classes below still apply. */
 :where(.auth-page) h1,
 :where(.auth-page) h2,
 :where(.auth-page) p,
@@ -18,8 +15,6 @@
 :where(.auth-page) dd {
   margin: 0;
 }
-
-/* Login and register: the form with a photo beside it */
 
 .auth-layout {
   display: grid;
@@ -32,12 +27,12 @@
   padding: 36px 32px;
   border: 1px solid var(--et-line);
   border-radius: var(--et-radius);
-  background: #fff;
+  background: var(--et-surface);
   box-shadow: 0 18px 40px -28px rgba(0, 27, 72, .35);
 }
 
 .auth-card__title {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 700 32px/1.15 var(--et-display);
 }
 
@@ -57,12 +52,12 @@
 }
 
 .auth-page a:not(.et-btn) {
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-weight: 600;
 }
 
 .auth-page a:not(.et-btn):hover {
-  color: var(--et-royal);
+  color: var(--et-royal-fg);
 }
 
 .auth-photo {
@@ -77,8 +72,6 @@
   height: 100%;
   object-fit: cover;
 }
-
-/* Form */
 
 .auth-form {
   display: grid;
@@ -112,14 +105,14 @@
   padding: 0 14px;
   border: 1px solid var(--auth-field-line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--et-surface);
   color: var(--et-ink);
-  font: 16px/1.3 var(--et-font);   /* 16px stops iOS zooming into the field */
+  font: 16px/1.3 var(--et-font);
   transition: border-color .2s ease;
 }
 
 .auth-form__input:hover {
-  border-color: var(--et-royal);
+  border-color: var(--et-royal-line);
 }
 
 .auth-form__input[aria-invalid="true"] {
@@ -148,8 +141,6 @@
   cursor: progress;
 }
 
-/* Messages */
-
 .auth-status {
   margin-top: 20px;
   padding: 14px 16px;
@@ -175,8 +166,6 @@
   background: var(--auth-success-bg);
 }
 
-/* "or" between the form and the Google button */
-
 .auth-divider {
   display: flex;
   align-items: center;
@@ -194,27 +183,24 @@
   content: "";
 }
 
-/* "Continue with Google": white with a grey line, as Google's own button looks. */
 .auth-google {
   width: 100%;
   margin-top: 18px;
-  border: 1px solid #747775;
-  background: #fff;
-  color: #1f1f1f;
+  border: 1px solid light-dark(#747775, #5b5e5c);
+  background: var(--et-surface);
+  color: light-dark(#1f1f1f, #d0d0d0);
   gap: 12px;
 }
 
 .auth-page a.auth-google:hover {
-  border-color: var(--et-royal);
+  border-color: var(--et-royal-line);
   background: var(--auth-surface);
-  color: #1f1f1f;
+  color: light-dark(#1f1f1f, #d0d0d0);
 }
 
 .auth-google__logo {
   flex-shrink: 0;
 }
-
-/* Login, step 2: the code from the email (js/login-code.js) */
 
 [data-login-step][hidden] {
   display: none;
@@ -237,13 +223,12 @@
   gap: 8px 24px;
 }
 
-/* A button that looks like the page's links. */
 .auth-link {
   min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font: 600 15.5px/1.3 var(--et-font);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -251,7 +236,7 @@
 }
 
 .auth-link:hover {
-  color: var(--et-royal);
+  color: var(--et-royal-fg);
 }
 
 .auth-link[disabled] {
@@ -259,8 +244,6 @@
   text-decoration: none;
   cursor: default;
 }
-
-/* Account and admin pages */
 
 .account-layout {
   padding-block: 56px 72px;
@@ -276,7 +259,7 @@
 }
 
 .account-head__title {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 700 32px/1.15 var(--et-display);
   overflow-wrap: anywhere;
 }
@@ -294,7 +277,7 @@
 }
 
 .account-card__title {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 700 20px/1.25 var(--et-display);
 }
 
@@ -362,8 +345,6 @@
   }
 }
 
-/* Admin dashboard: manage stays (admin.html, js/admin-stays.js) */
-
 .admin-panel {
   margin-bottom: 24px;
 }
@@ -383,8 +364,6 @@
 }
 
 .admin-table-wrap {
-  /* The hidden labels in the table are position: absolute. Without this they are placed from
-     the page, not from this box, and make the whole page scroll sideways on a phone. */
   position: relative;
   margin-top: 20px;
   overflow-x: auto;
@@ -412,7 +391,7 @@
 
 .admin-table thead th {
   background: var(--auth-surface);
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -495,7 +474,7 @@
   padding: 28px;
   border: 0;
   border-radius: var(--et-radius);
-  background: #fff;
+  background: var(--et-surface);
   box-shadow: 0 30px 60px -20px rgba(0, 27, 72, .45);
 }
 
@@ -558,8 +537,6 @@
   }
 }
 
-/* My account: identity document (account.html, js/id-document.js) */
-
 .id-doc-panel {
   margin-top: 24px;
 }
@@ -575,7 +552,7 @@
 
 .id-doc-step__title {
   margin: 0;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 700 18px/1.3 var(--et-display);
 }
 
@@ -623,15 +600,12 @@
 
 .id-doc-checks__item--warning {
   border-color: #b54708;
-  color: #7a2e0e;
+  color: light-dark(#7a2e0e, #fda484);
 }
 
 .id-doc-details {
   margin-bottom: 16px;
 }
-
-/* Contact messages: "My messages" (account.html, js/my-messages.js) and the admin inbox
-   (admin.html, js/admin-messages.js) */
 
 .messages-panel {
   margin-top: 24px;
@@ -665,7 +639,7 @@
 }
 
 .messages-item__topic {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-weight: 700;
 }
 
@@ -674,7 +648,6 @@
   font-size: 14px;
 }
 
-/* The text keeps the line breaks the person typed. */
 .messages-item__text {
   margin: 0;
   color: var(--et-ink);
@@ -709,13 +682,13 @@
 }
 
 .messages-badge--new {
-  background: #fff4e5;
-  color: #7a2e0e;
+  background: light-dark(#fff4e5, #281f13);
+  color: light-dark(#7a2e0e, #fda484);
 }
 
 .messages-badge--answered {
-  background: #e7f6ec;
-  color: #11603a;
+  background: light-dark(#e7f6ec, #19261e);
+  color: light-dark(#11603a, #88d1a4);
 }
 
 .messages-badge--closed {
@@ -727,11 +700,9 @@
   resize: vertical;
 }
 
-/* My account: credit, bookings and credit history (account.html, js/my-bookings.js) */
-
 .account-credit {
   margin-top: 14px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 700 40px/1 var(--et-display);
   font-variant-numeric: tabular-nums;
 }
@@ -769,21 +740,19 @@
 }
 
 .messages-badge--pending {
-  background: #fff4e5;
-  color: #7a2e0e;
+  background: light-dark(#fff4e5, #281f13);
+  color: light-dark(#7a2e0e, #fda484);
 }
 
 .messages-badge--confirmed {
-  background: #e7f6ec;
-  color: #11603a;
+  background: light-dark(#e7f6ec, #19261e);
+  color: light-dark(#11603a, #88d1a4);
 }
 
 .messages-badge--cancelled {
   color: var(--et-muted);
 }
 
-/* Money columns line up on the right. A plus amount is green, a minus amount stays dark:
-   the sign carries the meaning, the colour only helps. */
 .admin-table .credit-amount {
   text-align: right;
   white-space: nowrap;
@@ -791,7 +760,7 @@
 }
 
 .admin-table .credit-amount--in {
-  color: #11603a;
+  color: light-dark(#11603a, #88d1a4);
   font-weight: 600;
 }
 
@@ -805,20 +774,14 @@
   }
 }
 
-/* Login: the "Forgot your password?" link under the password field */
-
 .auth-form__forgot {
   margin-top: 10px;
   font-size: 15px;
 }
 
-/* Forgot password (forgot-password.html): the two steps, one shown at a time */
-
 [data-reset-step][hidden] {
   display: none;
 }
-
-/* My account: identity verification (js/verification.js) */
 
 .verify-status {
   display: inline-flex;
@@ -846,13 +809,13 @@
 }
 
 .verify-status--pending {
-  background: #fff4e5;
-  color: #7a2e0e;
+  background: light-dark(#fff4e5, #281f13);
+  color: light-dark(#7a2e0e, #fda484);
 }
 
 .verify-status--verified {
-  background: #e7f6ec;
-  color: #11603a;
+  background: light-dark(#e7f6ec, #19261e);
+  color: light-dark(#11603a, #88d1a4);
 }
 
 .verify-status--rejected {
@@ -868,8 +831,6 @@
   line-height: 1.6;
 }
 
-/* My account, on a phone: the credit history is a list of stacked rows instead of a 4-column
-   table, so the dates don't wrap onto four lines and no column is cut off. */
 @media (max-width: 40em) {
   .credit-table thead {
     position: absolute;
@@ -896,7 +857,6 @@
     border: 0;
   }
 
-  /* The date, then what happened, each on its own line; then the two amounts side by side. */
   .credit-table td:nth-child(1) {
     grid-column: 1 / -1;
     color: var(--et-muted);
@@ -927,8 +887,6 @@
   }
 }
 
-/* My account: the camera check (js/verification.js) */
-
 .liveness [hidden],
 .liveness__upload[hidden] {
   display: none;
@@ -945,22 +903,19 @@
   justify-items: center;
 }
 
-/* The camera check, one step at a time (account.html): one card. Its data-phase is "guide" (the
-   cartoon shows the step), "again" (the same, when the step took too long), "action" (the camera)
-   or "done" (the step is done: a check over the camera). Its data-step (0 to 4) is the step. */
 .kyc-flow {
   --kyc-blue: #2563eb;
-  --kyc-tint: #dbeafe;
-  --kyc-ink: #0f172a;
-  --kyc-muted: #64748b;
+  --kyc-tint: light-dark(#dbeafe, #1a2737);
+  --kyc-ink: light-dark(#0f172a, #cdd6eb);
+  --kyc-muted: light-dark(#64748b, #8e9bad);
   --kyc-green: #10b981;
   --kyc-ease: cubic-bezier(.22, 1, .36, 1);
   width: min(100%, 600px);
   overflow: hidden;
-  border: 1px solid #e2e8f0;
+  border: 1px solid light-dark(#e2e8f0, #32363c);
   border-radius: 26px;
-  background: #fff;
-  box-shadow: 0 20px 45px -15px rgba(15, 23, 42, .1), 0 4px 12px -2px rgba(37, 99, 235, .06);
+  background: var(--et-surface);
+  box-shadow: 0 20px 45px -15px light-dark(rgba(15, 23, 42, .1), rgba(0, 0, 0, 0.18)), 0 4px 12px -2px rgba(37, 99, 235, .06);
   color: var(--kyc-ink);
 }
 
@@ -968,10 +923,9 @@
   flex: 0 0 auto;
 }
 
-/* The top: the step number, what to do now (pill) and the five bars. */
 .kyc-flow__head {
   padding: 18px 22px 16px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid light-dark(#f1f5f9, #2f3235);
 }
 
 .kyc-flow__top {
@@ -998,7 +952,7 @@
   height: 34px;
   border-radius: 11px;
   background: rgba(37, 99, 235, .1);
-  color: var(--kyc-blue);
+  color: light-dark(var(--kyc-blue), #94bdff);
 }
 
 .kyc-flow__icon svg,
@@ -1019,7 +973,7 @@
 
 .kyc-flow__tag {
   display: block;
-  color: var(--kyc-blue);
+  color: light-dark(var(--kyc-blue), #94bdff);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: .06em;
@@ -1041,8 +995,8 @@
   padding: 5px 12px;
   border: 1px solid var(--kyc-tint);
   border-radius: 999px;
-  background: #eff6ff;
-  color: var(--kyc-blue);
+  background: light-dark(#eff6ff, #1a212a);
+  color: light-dark(var(--kyc-blue), #94bdff);
   font-size: 12px;
   font-weight: 600;
   transition: color .3s ease, background-color .3s ease, border-color .3s ease;
@@ -1050,15 +1004,15 @@
 
 .kyc-flow[data-phase="action"] .kyc-flow__pill,
 .kyc-flow[data-phase="done"] .kyc-flow__pill {
-  border-color: #a7f3d0;
-  background: #ecfdf5;
-  color: #047857;
+  border-color: light-dark(#a7f3d0, #243f33);
+  background: light-dark(#ecfdf5, #15231d);
+  color: light-dark(#047857, #77d3ae);
 }
 
 .kyc-flow[data-phase="again"] .kyc-flow__pill {
-  border-color: #fde68a;
-  background: #fffbeb;
-  color: #b45309;
+  border-color: light-dark(#fde68a, #3d361e);
+  background: light-dark(#fffbeb, #221f12);
+  color: light-dark(#b45309, #ffa370);
 }
 
 .kyc-flow__dot {
@@ -1081,7 +1035,7 @@
   height: 5px;
   overflow: hidden;
   border-radius: 999px;
-  background: #e2e8f0;
+  background: light-dark(#e2e8f0, #202730);
   transition: background-color .3s ease;
 }
 
@@ -1105,7 +1059,6 @@
   width: 0 !important;
 }
 
-/* The middle: the cartoon, or the camera in the same place. */
 .kyc-flow__stage {
   display: flex;
   flex-direction: column;
@@ -1113,7 +1066,7 @@
   justify-content: center;
   min-height: 300px;
   padding: 18px 18px 8px;
-  background: linear-gradient(180deg, #eff6ff 0%, #f8fafc 65%, #fff 100%);
+  background: linear-gradient(180deg, light-dark(#eff6ff, #1a212a) 0%, light-dark(#f8fafc, #0a1119) 65%, var(--et-surface) 100%);
 }
 
 .kyc-flow__again {
@@ -1122,10 +1075,10 @@
   gap: 8px;
   margin: 0 0 10px;
   padding: 8px 14px;
-  border: 1px solid #fde68a;
+  border: 1px solid light-dark(#fde68a, #3d361e);
   border-radius: 14px;
-  background: #fffbeb;
-  color: #92400e;
+  background: light-dark(#fffbeb, #221f12);
+  color: light-dark(#92400e, #ffa377);
   font-size: 13px;
   font-weight: 600;
 }
@@ -1171,7 +1124,6 @@
   display: flex;
 }
 
-/* The bottom: what to do, and the buttons. */
 .kyc-flow__body {
   padding: 14px 22px 22px;
   text-align: center;
@@ -1229,9 +1181,6 @@
   .kyc-flow__buttons .et-btn { width: 100%; }
 }
 
-/* ---------- The cartoon ---------- */
-/* In an SVG, transform-origin is in the drawing's units. Each step loops its movement. */
-
 .kyc-char { transform-origin: 190px 160px; }
 .kyc-head { transform-origin: 190px 145px; }
 .kyc-arm-id { transform-origin: 245px 255px; transform: rotate(34deg) translate(18px, 34px); opacity: .22; transition: opacity .4s ease; }
@@ -1273,7 +1222,6 @@
   .kyc-flow__dot { animation: kyc-dot 1.4s ease-in-out infinite; }
 }
 
-/* Without motion: the cartoon shows each step's pose, still. */
 @media (prefers-reduced-motion: reduce) {
   .kyc-flow[data-step="1"] .kyc-head { transform: rotate(-5deg); }
   .kyc-flow[data-step="1"] .kyc-face { transform: translateX(-12px); }
@@ -1354,8 +1302,6 @@
   50% { opacity: .45; transform: scale(.8); }
 }
 
-/* ---------- The camera ---------- */
-/* The picture, mirrored like a mirror, with an oval to put the face in. */
 .liveness__stage {
   position: relative;
   width: min(100%, 460px);
@@ -1380,7 +1326,7 @@
   inset: 14% 28%;
   border: 3px dashed #60a5fa;
   border-radius: 50%;
-  box-shadow: 0 0 0 9999px rgba(15, 23, 42, .42);
+  box-shadow: 0 0 0 9999px light-dark(rgba(15, 23, 42, .42), rgba(0, 0, 0, 0.7));
   transition: inset .35s ease, border-radius .35s ease, border-color .2s ease;
 }
 
@@ -1390,10 +1336,9 @@
 }
 
 .liveness__oval.is-lost {
-  border-color: #fbbf24;
+  border-color: light-dark(#fbbf24, #4b3f28);
 }
 
-/* The last step: a wide frame for the face and the document, and a place for the document. */
 .kyc-flow[data-step="4"] .liveness__oval {
   inset: 16% 9%;
   border-radius: 22px;
@@ -1410,7 +1355,7 @@
   padding: 4px;
   align-items: center;
   justify-content: center;
-  border: 2px dashed #93c5fd;
+  border: 2px dashed light-dark(#93c5fd, #344659);
   border-radius: 10px;
   background: rgba(37, 99, 235, .16);
   color: #dbeafe;
@@ -1426,7 +1371,6 @@
   display: flex;
 }
 
-/* "The guide again in 5s", when the step takes long. */
 .liveness__badge {
   position: absolute;
   top: 12px;
@@ -1441,7 +1385,6 @@
   font-weight: 600;
 }
 
-/* "Step done", for a moment, before the next step's guide. */
 .liveness__done {
   display: none;
   position: absolute;
@@ -1476,7 +1419,6 @@
   to { opacity: 1; transform: scale(1); }
 }
 
-/* The countdown before the photo is taken by itself, and the flash when it is taken. */
 .liveness__count {
   position: absolute;
   top: 50%;
@@ -1484,7 +1426,7 @@
   margin: 0;
   color: #fff;
   font: 800 96px/1 var(--et-font);
-  text-shadow: 0 2px 16px rgba(0, 0, 0, .65);
+  text-shadow: 0 2px 16px light-dark(rgba(0, 0, 0, .65), rgba(0, 0, 0, 0.7));
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -1492,7 +1434,7 @@
 .liveness__flash {
   position: absolute;
   inset: 0;
-  background: #fff;
+  background: var(--et-surface);
   opacity: 0;
   pointer-events: none;
 }
@@ -1506,7 +1448,6 @@
   to { opacity: 0; }
 }
 
-/* The direction to turn, over the picture. */
 .liveness__arrow {
   position: absolute;
   top: 50%;
@@ -1514,14 +1455,14 @@
   margin: 0;
   color: #fff;
   font: 700 64px/1 var(--et-font);
-  text-shadow: 0 2px 12px rgba(0, 0, 0, .6);
+  text-shadow: 0 2px 12px light-dark(rgba(0, 0, 0, .6), rgba(0, 0, 0, 0.7));
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
 .liveness__say {
   margin: 0;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 700 20px/1.3 var(--et-display);
   text-align: center;
 }
@@ -1534,8 +1475,6 @@
   text-align: center;
 }
 
-/* The five steps: done ones get a check mark, the current one is highlighted. */
-/* The photos to check: the selfie big, the four movements small. */
 .liveness__photos {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1575,7 +1514,7 @@
 .liveness__upload summary {
   min-height: 44px;
   padding: 10px 0;
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-weight: 600;
   cursor: pointer;
 }
@@ -1600,8 +1539,6 @@
   margin-top: 12px;
 }
 
-/* My account: "Identity verified" (account.html, js/verification.js). Shown once our team
-   approved the identity; the animation plays each time it appears. */
 .kyc-ok[hidden] {
   display: none;
 }
@@ -1610,17 +1547,17 @@
   --ok-blue: #2563eb;
   --ok-green: #10b981;
   --ok-green-dark: #047857;
-  --ok-ink: #0f172a;
-  --ok-muted: #64748b;
+  --ok-ink: light-dark(#0f172a, #cdd6eb);
+  --ok-muted: light-dark(#64748b, #8e9bad);
   --ok-ease: cubic-bezier(.22, 1, .36, 1);
   --ok-pop: cubic-bezier(.34, 1.56, .64, 1);
   width: min(100%, 580px);
   margin: 18px auto 0;
   overflow: hidden;
-  border: 1px solid #e2e8f0;
+  border: 1px solid light-dark(#e2e8f0, #32363c);
   border-radius: 26px;
-  background: #fff;
-  box-shadow: 0 22px 50px -14px rgba(15, 23, 42, .09), 0 4px 16px -2px rgba(37, 99, 235, .06);
+  background: var(--et-surface);
+  box-shadow: 0 22px 50px -14px light-dark(rgba(15, 23, 42, .09), rgba(0, 0, 0, 0.16)), 0 4px 16px -2px rgba(37, 99, 235, .06);
   color: var(--ok-ink);
 }
 
@@ -1633,7 +1570,7 @@
   align-items: center;
   gap: 10px;
   padding: 16px 22px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid light-dark(#f1f5f9, #2f3235);
 }
 
 .kyc-ok__icon {
@@ -1643,8 +1580,8 @@
   width: 34px;
   height: 34px;
   border-radius: 11px;
-  background: #ecfdf5;
-  color: var(--ok-green-dark);
+  background: light-dark(#ecfdf5, #15231d);
+  color: light-dark(var(--ok-green-dark), #77d3ae);
 }
 
 .kyc-ok__icon svg,
@@ -1661,7 +1598,7 @@
 
 .kyc-ok__tag {
   display: block;
-  color: var(--ok-blue);
+  color: light-dark(var(--ok-blue), #94bdff);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: .06em;
@@ -1678,7 +1615,7 @@
 .kyc-ok__stage {
   padding: 22px 18px 6px;
   overflow: hidden;
-  background: linear-gradient(180deg, #eff6ff 0%, #f0f9ff 55%, #fff 100%);
+  background: linear-gradient(180deg, light-dark(#eff6ff, #1a212a) 0%, light-dark(#f0f9ff, #172228) 55%, var(--et-surface) 100%);
 }
 
 .kyc-ok__scene {
@@ -1703,10 +1640,10 @@
   gap: 6px;
   margin: 0 0 12px;
   padding: 5px 13px;
-  border: 1px solid #a7f3d0;
+  border: 1px solid light-dark(#a7f3d0, #243f33);
   border-radius: 999px;
-  background: #ecfdf5;
-  color: var(--ok-green-dark);
+  background: light-dark(#ecfdf5, #15231d);
+  color: light-dark(var(--ok-green-dark), #77d3ae);
   font-size: 12px;
   font-weight: 700;
 }
@@ -1743,9 +1680,9 @@
   flex-direction: column;
   gap: 4px;
   padding: 11px 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid light-dark(#e2e8f0, #32363c);
   border-radius: 16px;
-  background: #f8fafc;
+  background: light-dark(#f8fafc, #0a1119);
 }
 
 .kyc-ok__label {
@@ -1792,13 +1729,13 @@
   gap: 6px;
   margin: 0;
   padding: 12px 22px;
-  border-top: 1px solid #f1f5f9;
-  background: #f8fafc;
+  border-top: 1px solid light-dark(#f1f5f9, #2f3235);
+  background: light-dark(#f8fafc, #0a1119);
   color: var(--ok-muted);
   font-size: 12.5px;
 }
 
-.kyc-ok__foot svg { width: 14px; height: 14px; stroke: var(--ok-green); stroke-width: 2.2; }
+.kyc-ok__foot svg { width: 14px; height: 14px; stroke: light-dark(var(--ok-green), #63d8a5); stroke-width: 2.2; }
 
 @media (max-width: 34em) {
   .kyc-ok__head { padding: 14px 16px; }
@@ -1808,7 +1745,6 @@
   .kyc-ok__actions .et-btn { width: 100%; }
 }
 
-/* The animation. In an SVG, transform-origin is in the drawing's units. */
 .kyc-ok__ring--1,
 .kyc-ok__ring--2 { transform-origin: 190px 142px; }
 .kyc-ok__hero { transform-origin: 190px 175px; }
@@ -1883,8 +1819,6 @@
   100% { opacity: 0; transform: translate(var(--tx), calc(var(--ty) + 34px)) scale(.85) rotate(calc(var(--rot) + 70deg)); }
 }
 
-/* My account: the document's photo with the camera, on a phone (js/document-camera.js) */
-
 .doc-cam [hidden],
 .doc-cam[hidden] {
   display: none;
@@ -1895,7 +1829,6 @@
   gap: 14px;
 }
 
-/* "or" between the file field and the camera button. */
 .doc-cam__or {
   display: flex;
   align-items: center;
@@ -1926,7 +1859,6 @@
   stroke-linejoin: round;
 }
 
-/* The camera's picture, upright (3 by 4) on a phone held upright. */
 .doc-cam__stage {
   position: relative;
   width: 100%;
@@ -1948,7 +1880,6 @@
   object-fit: cover;
 }
 
-/* The outline: the document's shape, with everything around it darkened. */
 .doc-cam__frame {
   position: absolute;
   top: 50%;
@@ -1956,7 +1887,7 @@
   width: 90%;
   border: 3px solid rgba(255, 255, 255, .95);
   border-radius: 14px;
-  box-shadow: 0 0 0 9999px rgba(0, 18, 47, .5);
+  box-shadow: 0 0 0 9999px light-dark(rgba(0, 18, 47, .5), rgba(0, 0, 0, 0.7));
   transform: translate(-50%, -50%);
 }
 
@@ -1966,7 +1897,6 @@
   height: 100%;
 }
 
-/* The see-through drawing of the document's parts. */
 .doc-cam__line {
   fill: none;
   stroke: rgba(255, 255, 255, .8);
@@ -1988,7 +1918,7 @@
 
 .doc-cam__say {
   margin: 0;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-size: 15.5px;
   font-weight: 600;
   line-height: 1.5;
@@ -2008,4 +1938,187 @@
 
 .is-camera [data-id-doc-read] {
   display: none;
+}
+
+.account-type {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+}
+
+.account-type legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.account-type__option {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+
+.account-type__option input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+}
+
+.account-type__card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 14px;
+  border: 1.5px solid var(--et-line);
+  border-radius: var(--et-radius-sm);
+  background: var(--et-surface);
+  color: var(--et-muted);
+  font-size: 13px;
+  line-height: 1.4;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+
+.account-type__card strong {
+  color: var(--et-navy-fg);
+  font-size: 15px;
+}
+
+.account-type__option input:checked + .account-type__card {
+  border-color: var(--et-primary);
+  background: var(--et-ice);
+  box-shadow: inset 0 0 0 1px var(--et-primary);
+}
+
+.account-type__option input:focus-visible + .account-type__card {
+  outline: 3px solid var(--et-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 30em) {
+  .account-type { grid-template-columns: 1fr; }
+}
+
+.verify-status--processing { background: light-dark(#e8f4fa, #18242a); color: light-dark(#02457A, #87c3ff); }
+.verify-status--info_required { background: light-dark(#fff3e0, #291f0f); color: light-dark(#8a4b00, #f3ac71); }
+
+.id-doc-conf {
+  margin: 4px 0 0;
+  color: var(--et-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.id-doc-conf--low { color: light-dark(#8a5300, #edb06e); font-weight: 600; }
+.id-doc-conf--missing { color: light-dark(#a3261b, #ff9c8c); font-weight: 600; }
+
+.auth-form__input.is-low-confidence { border-color: #e0a040; background: light-dark(#fffaf0, #231e14); }
+.auth-form__input.is-missing { border-color: #d9534f; background: light-dark(#fff6f5, #192029); }
+
+.id-doc-consent {
+  margin: 4px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--et-line);
+  border-radius: var(--et-radius-sm);
+  background: light-dark(#f7fafc, #0a1119);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.id-doc-consent .id-doc-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.id-doc-consent input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+
+.messages-badge--rejected,
+.messages-badge--refunded { background: light-dark(#fdecea, #2c1f1e); color: light-dark(#8c1d13, #ff9c8c); }
+.messages-badge--completed { background: light-dark(#eaf2ff, #1c232d); color: light-dark(#1d3f8c, #95bdff); }
+.messages-badge--under_review,
+.messages-badge--processing,
+.messages-badge--approved { background: light-dark(#e8f4fa, #18242a); color: light-dark(#02457A, #87c3ff); }
+.messages-badge--info_required,
+.messages-badge--draft { background: light-dark(#fff3e0, #291f0f); color: light-dark(#8a4b00, #f3ac71); }
+.messages-badge--suspended,
+.messages-badge--failed { background: light-dark(#fdecea, #2c1f1e); color: light-dark(#8c1d13, #ff9c8c); }
+.messages-badge--sent,
+.messages-badge--verified,
+.messages-badge--published,
+.messages-badge--active { background: light-dark(#e7f6ec, #19261e); color: light-dark(#11603a, #88d1a4); }
+.messages-badge--skipped,
+.messages-badge--queued,
+.messages-badge--hidden,
+.messages-badge--unverified { background: light-dark(#eef1f5, #1c232c); color: light-dark(#4a5568, #a2adc0); }
+
+.booking-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--et-muted);
+  font-size: 13px;
+}
+
+.booking-item__link {
+  color: var(--et-primary-fg);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.account-credit__label { margin-bottom: 0; }
+.account-credit__reserved { color: light-dark(#8a5300, #edb06e); font-weight: 600; }
+
+.review-form {
+  display: grid;
+  gap: 8px;
+  max-width: 420px;
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px dashed var(--et-line);
+  border-radius: var(--et-radius-sm);
+}
+
+.review-form__title { margin: 0; font-weight: 700; color: var(--et-navy-fg); }
+
+.review-form__stars {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.review-form__stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+
+.review-form__stars label {
+  color: #c9d2dc;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.review-form__stars input:checked ~ label,
+.review-form__stars label:hover,
+.review-form__stars label:hover ~ label { color: light-dark(#f0a500, #edb254); }
+
+.review-form__stars input:focus-visible + label { outline: 3px solid var(--et-focus); border-radius: 4px; }
+
+.provider-cta {
+  display: grid;
+  margin-top: 24px;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+@media (max-width: 40em) {
+  .provider-cta { grid-template-columns: 1fr; }
 }

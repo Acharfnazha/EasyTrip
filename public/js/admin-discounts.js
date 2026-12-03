@@ -1,6 +1,3 @@
-// Admin page: the discounts. GET /api/admin/discounts gives every discount, with the stays (to
-// leave some out) and the customers (suggested in the "For" field). POST, PUT and DELETE
-// /api/admin/discounts add, edit and delete one. The server applies them to the prices.
 (function () {
   'use strict';
 
@@ -39,8 +36,8 @@
   const excludeCount = q('[data-discount-exclude-count]', dialog);
 
   let discounts = [];
-  let stays = []; // Every stay: { id, name, type, location }.
-  let excluded = new Set(); // The ids ticked in the open form.
+  let stays = [];
+  let excluded = new Set();
   let editing = null;
   let opener = null;
 
@@ -73,12 +70,10 @@
     return answer.result.error || fallback;
   }
 
-  // "Göreme" matches "goreme": no accents, no capitals.
   function plain(text) {
     return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   }
 
-  // "12 Jan 2027"
   function day(iso) {
     const parts = iso.split('-').map(Number);
     return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -91,15 +86,12 @@
     return 'No end date';
   }
 
-  // The stays a discount can leave out: the ones of its kind (none for tickets).
   function staysFor(appliesTo) {
     if (appliesTo === 'tickets') return [];
     if (appliesTo === 'hotels') return stays.filter(function (s) { return s.type === 'hotel'; });
     if (appliesTo === 'chalets') return stays.filter(function (s) { return s.type === 'chalet'; });
     return stays;
   }
-
-  // ---------- The table ----------
 
   function rowButton(label, discount, extraClass) {
     const button = element('button', 'et-btn et-btn--outline admin-btn' + (extraClass ? ' ' + extraClass : ''));
@@ -172,13 +164,10 @@
     status.focus();
   }
 
-  // ---------- The stays to leave out ----------
-
   function drawExcludeList() {
     const kind = form.elements.appliesTo.value;
     const choices = staysFor(kind);
     excludeBox.hidden = choices.length === 0;
-    // A stay of another kind can't be left out (a hotel, for a chalets discount): it is unticked.
     const allowed = new Set(choices.map(function (s) { return s.id; }));
     excluded.forEach(function (id) { if (!allowed.has(id)) excluded.delete(id); });
 
@@ -215,10 +204,7 @@
 
   excludeSearch.addEventListener('input', drawExcludeList);
   form.elements.appliesTo.addEventListener('change', drawExcludeList);
-  // Enter in the search box doesn't send the form.
   excludeSearch.addEventListener('keydown', function (event) { if (event.key === 'Enter') event.preventDefault(); });
-
-  // ---------- The form ----------
 
   function clearErrors() {
     form.querySelectorAll('[data-error-for]').forEach(function (p) { p.hidden = true; });
@@ -318,6 +304,5 @@
   q('[data-discount-add]').addEventListener('click', function (event) { openForm(null, event.currentTarget); });
 
   document.addEventListener('easytrip:admin-ready', load);
-  // A stay was added or deleted: the list of stays to leave out changes.
   document.addEventListener('easytrip:stays-changed', load);
 })();

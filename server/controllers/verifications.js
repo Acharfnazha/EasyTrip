@@ -1,23 +1,20 @@
-// CONTROLLER for the admin's identity verifications. A user saves their document's details on
-// "My account", then sends a selfie holding the document. The admin compares the selfie with
-// the details and the document in the photo, then approves or rejects. Only a verified user can
-// book a stay or buy a ticket (when REQUIRE_VERIFIED_ID isn't "false" in .env).
-// The routes are in routes/admin.js, behind isAuth and isAdmin.
-import fs from "fs";
 import * as IdDocument from "../models/id-document.js";
+import * as User from "../models/user.js";
 import { checkVerificationFilters, checkVerificationDecision } from "../validators/admin.js";
 import { hasErrors, readPositiveInt, today } from "../validators/common.js";
 import { DOCUMENT_TYPES } from "../validators/id-document.js";
-import { selfiePath, deleteSelfie, LIVENESS_STEPS } from "../utils/selfie.js";
-import { documentPhotoPath, deleteDocumentPhoto } from "../utils/document-photo.js";
+import { readSelfie, deleteSelfie, LIVENESS_STEPS } from "../utils/selfie.js";
+import { readDocumentPhoto, deleteDocumentPhoto } from "../utils/document-photo.js";
+import { verificationStage } from "../utils/verification-stage.js";
+import { audit } from "../utils/audit.js";
 import * as notices from "../utils/notices.js";
 
-// A document as the admin page receives it. The admin needs the whole document number, to
-// compare it with the one on the document in the selfie.
-function verificationJson(row) {
-  return {
+function verificationJson(row, full) {
+  const stage = verificationStage(row.status, row.role, row.provider_status);
+  const json = {
     userId: row.user_id,
-    user: { name: (row.first_name + " " + row.last_name).trim(), email: row.email },
+    user: { name: (row.first_name + " " + row.last_name).trim(), email: row.email, role: row.role },
+    providerStatus: row.provider_status || null,
     documentType: row.document_type,
     documentTypeName: DOCUMENT_TYPES[row.document_type],
     surname: row.surname,
@@ -26,6 +23,7 @@ function verificationJson(row) {
     issuingCountry: row.issuing_country,
     nationality: row.nationality,
     dateOfBirth: row.date_of_birth,
+    issueDate: row.issue_date,
     expiryDate: row.expiry_date,
     expired: row.expiry_date !== null && row.expiry_date < today(),
     readMethod: row.read_method,
@@ -33,15 +31,26 @@ function verificationJson(row) {
     checkDigitsValid: row.check_digits_valid === null ? null : Boolean(row.check_digits_valid),
     foundOnPhoto: row.found_on_photo === null ? null : row.found_on_photo.split(",").filter(Boolean),
     status: row.status,
+    stage: stage.key,
+    stageLabel: stage.label,
     hasDocumentPhoto: Boolean(row.document_file),
+    hasBackPhoto: Boolean(row.document_back_file),
     hasSelfie: Boolean(row.selfie_file),
-    // The movements of the camera check that have a photo: [] when the selfie was uploaded.
     livenessSteps: row.selfie_file && row.liveness_steps ? row.liveness_steps.split(",") : [],
+    reviewReasons: IdDocument.parseJson(row.review_reasons) || [],
     submittedAt: row.submitted_at,
     reviewedAt: row.reviewed_at,
     reviewedBy: row.reviewer_first_name || null,
     reviewNote: row.review_note,
+    decisionSource: row.decision_source,
+    consentAt: row.consent_at,
+    biometricConsentAt: row.biometric_consent_at,
   };
+  if (full) {
+    json.ocr = IdDocument.parseJson(row.ocr_details);
+    json.automatedChecks = IdDocument.parseJson(row.auto_checks);
+  }
+  return json;
 }
 
 function readUserId(req, res) {
@@ -54,31 +63,25 @@ function notFound(res) {
   res.status(404).json({ error: "This user has no saved identity document." });
 }
 
-// GET /api/admin/verifications?status=&q=&page=&limit=
 export async function listVerifications(req, res) {
   const { data, errors } = checkVerificationFilters(req.query);
-  if (hasErrors(errors)) {
-    return res.status(400).json({ error: "Some list values are wrong.", fields: errors });
-  }
+  if (hasErrors(errors)) return res.status(400).json({ error: "Some list values are wrong.", fields: errors });
   const { rows, total } = await IdDocument.findAllForAdmin(data);
   res.json({
-    verifications: rows.map(verificationJson),
-    pagination: { page: data.page, limit: data.limit, total: total, totalPages: Math.ceil(total / data.limit) },
+    verifications: rows.map((row) => verificationJson(row, false)),
+    pagination: { page: data.page, limit: data.limit, total, totalPages: Math.ceil(total / data.limit) },
   });
 }
 
-// GET /api/admin/verifications/:userId
 export async function getVerification(req, res) {
   const userId = readUserId(req, res);
   if (!userId) return;
   const row = await IdDocument.findOneForAdmin(userId);
   if (!row) return notFound(res);
-  res.json({ verification: verificationJson(row) });
+  await audit(req, "identity.viewed", "user", userId);
+  res.json({ verification: verificationJson(row, true) });
 }
 
-// GET /api/admin/verifications/:userId/selfie: the photo itself, for the admin's <img>.
-// ?frame=left (or straight, right, closer) gives one of the camera check's movement photos.
-// It is never cached, and never sent to anyone but an admin.
 export async function getSelfie(req, res) {
   const userId = readUserId(req, res);
   if (!userId) return;
@@ -87,67 +90,65 @@ export async function getSelfie(req, res) {
     return res.status(400).json({ error: "frame must be one of: " + LIVENESS_STEPS.join(", ") + "." });
   }
   const row = await IdDocument.findOneForAdmin(userId);
-  if (!row || !row.selfie_file) {
-    return res.status(404).json({ error: "There is no selfie to show (it is deleted once a decision is made)." });
-  }
-  const file = selfiePath(row.selfie_file, frame);
-  if (!fs.existsSync(file)) {
-    return res.status(404).json({ error: "The selfie's file is missing. Ask the customer to send it again." });
-  }
-  res.set("Cache-Control", "no-store");
-  res.sendFile(file);
+  if (!row || !row.selfie_file) return res.status(404).json({ error: "There is no selfie to show (it is deleted once a decision is made)." });
+  const photo = await readSelfie(row.selfie_file, frame);
+  if (!photo) return res.status(404).json({ error: "The selfie's file is missing. Ask the customer to send it again." });
+  if (!frame) await audit(req, "identity.selfie_viewed", "user", userId);
+  res.set({ "Cache-Control": "no-store", "Content-Type": photo.type, "X-Content-Type-Options": "nosniff" });
+  res.send(photo.buffer);
 }
 
-// GET /api/admin/verifications/:userId/document: the photo of the document the user scanned, for
-// the admin's <img>. It is never cached, and never sent to anyone but an admin.
 export async function getDocumentPhoto(req, res) {
   const userId = readUserId(req, res);
   if (!userId) return;
+  const back = req.query.side === "back";
   const row = await IdDocument.findOneForAdmin(userId);
-  if (!row || !row.document_file) {
-    return res.status(404).json({ error: "There is no photo of this document (it is deleted once the identity is verified)." });
-  }
-  const file = documentPhotoPath(row.document_file);
-  if (!fs.existsSync(file)) {
-    return res.status(404).json({ error: "The document photo's file is missing. Ask the customer to scan the document again." });
-  }
-  res.set("Cache-Control", "no-store");
-  res.sendFile(file);
+  const name = row && (back ? row.document_back_file : row.document_file);
+  if (!name) return res.status(404).json({ error: "There is no photo of this document (it is deleted once the identity is verified)." });
+  const photo = await readDocumentPhoto(name);
+  if (!photo) return res.status(404).json({ error: "The document photo's file is missing. Ask the customer to scan the document again." });
+  await audit(req, "identity.document_photo_viewed", "user", userId, { side: back ? "back" : "front" });
+  res.set({ "Cache-Control": "no-store", "Content-Type": photo.type, "X-Content-Type-Options": "nosniff" });
+  res.send(photo.buffer);
 }
 
-// POST /api/admin/verifications/:userId  (JSON: decision = "approve" or "reject", note)
 export async function decideVerification(req, res) {
   const userId = readUserId(req, res);
   if (!userId) return;
   const { data, errors } = checkVerificationDecision(req.body || {});
-  if (hasErrors(errors)) {
-    return res.status(400).json({ error: "Please correct the highlighted fields.", fields: errors });
-  }
+  if (hasErrors(errors)) return res.status(400).json({ error: "Please correct the highlighted fields.", fields: errors });
 
   const row = await IdDocument.findOneForAdmin(userId);
   if (!row) return notFound(res);
-  if (row.status !== "pending") {
-    return res.status(409).json({ error: `Only a document that waits for a review can be decided. This one is ${row.status}.` });
+  if (!["pending", "processing"].includes(row.status)) {
+    return res.status(409).json({ error: `Only an application waiting for a review can be decided. This one is ${row.status}.` });
   }
   if (data.decision === "approve" && row.expiry_date !== null && row.expiry_date < today()) {
     return res.status(409).json({ error: "This document has expired, so it can't be approved. Reject it and ask for a valid one." });
   }
 
-  const status = data.decision === "approve" ? "verified" : "rejected";
+  const status = { approve: "verified", reject: "rejected", request_info: "info_required" }[data.decision];
   if (!(await IdDocument.decide(userId, status, req.user.user_id, data.note))) {
     return res.status(409).json({ error: "Another admin decided this a moment ago. Reload the list." });
   }
-  deleteSelfie(row.selfie_file); // The decision is made, so the photo is no longer kept.
-  // A verified document's photo is no longer needed either. After a rejection it is kept: the
-  // user can send a new selfie for the same document.
-  if (status === "verified") deleteDocumentPhoto(row.document_file);
+  deleteSelfie(row.selfie_file);
+  if (status === "verified") {
+    deleteDocumentPhoto(row.document_file);
+    deleteDocumentPhoto(row.document_back_file);
+  }
+  await audit(req, `identity.${data.decision}`, "user", userId, { note: data.note || null });
 
-  notices.verificationDecided(row, status, data.note);
+  const user = await User.findById(userId);
+  if (status === "verified") notices.identityVerified(user, user.role === "provider", `${row.document_id}:${Date.now()}`);
+  else notices.identityDecision(user, status, data.note);
+
   const name = (row.first_name + " " + row.last_name).trim();
-  res.json({
-    message: status === "verified"
-      ? `${name}'s identity is verified. They can now book stays and buy tickets.`
-      : `${name}'s identity was rejected. They were told why and can send a new selfie.`,
-    verification: verificationJson(await IdDocument.findOneForAdmin(userId)),
-  });
+  const messages = {
+    verified: row.role === "provider"
+      ? `${name}'s identity is verified. Their business application still needs its own approval (Providers).`
+      : `${name}'s identity is verified. They can now book stays and buy tickets.`,
+    rejected: `${name}'s verification was rejected. They were emailed the reason and can try again.`,
+    info_required: `${name} was asked for more information by email.`,
+  };
+  res.json({ message: messages[status], verification: verificationJson(await IdDocument.findOneForAdmin(userId), true) });
 }

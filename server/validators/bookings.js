@@ -1,39 +1,32 @@
-// Checks a booking request (the form in the stay's details dialog, public/js/booking.js), and
-// what the admin sends from the bookings section: the list's filters and a status change.
-// The browser checks the dates too, but anyone can skip the browser.
 import { readText, readPositiveInt, isRealDate, isoDate, today } from "./common.js";
 
-// The same values as the ENUM in database/schema.sql.
-export const STATUSES = ["pending", "confirmed", "cancelled"];
+export const STATUSES = ["pending", "confirmed", "rejected", "cancelled", "completed", "refunded"];
+export const STAY_TYPES = ["hotel", "chalet"];
+const REQUESTS_MAX = 500;
 
-export const MAX_NIGHTS = 30; // The longest stay that can be booked at once.
-const MAX_TRAVELERS = 9; // The same limit as the CHECK rule in the bookings table.
+export const MAX_NIGHTS = 30;
+const MAX_TRAVELERS = 9;
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
 
-// How many nights are between two YYYY-MM-DD dates. UTC is used so a clock change (summer
-// time) never makes a day 23 or 25 hours long.
 export function nightsBetween(startDate, endDate) {
   const day = 24 * 60 * 60 * 1000;
   return Math.round((Date.parse(endDate + "T00:00:00Z") - Date.parse(startDate + "T00:00:00Z")) / day);
 }
 
-// The last day a stay can start: one year from today.
 export function lastStartDate() {
   const date = new Date();
   date.setFullYear(date.getFullYear() + 1);
   return isoDate(date);
 }
 
-// The booking form: { accId, startDate, endDate, travelers }. Returns the clean data (with the
-// number of nights) and one message per wrong field. The price is NOT read from the request:
-// the server works it out from the stay's price in the database.
 export function checkBooking(body) {
   const data = {
     accId: readPositiveInt(String(body.accId ?? "")),
     startDate: readText(body.startDate),
     endDate: readText(body.endDate),
     travelers: readPositiveInt(String(body.travelers ?? "")),
+    specialRequests: readText(body.specialRequests).replace(/\s+/g, " "),
     nights: 0,
   };
   const errors = {};
@@ -54,14 +47,17 @@ export function checkBooking(body) {
   if (!data.travelers || data.travelers > MAX_TRAVELERS) {
     errors.travelers = `Choose from 1 to ${MAX_TRAVELERS} travelers.`;
   }
+  if (data.specialRequests.length > REQUESTS_MAX) {
+    errors.specialRequests = `Special requests can be ${REQUESTS_MAX} characters at most.`;
+  }
 
   return { data, errors };
 }
 
-// The admin's list: /api/admin/bookings?status=pending&q=lara&page=1&limit=10
 export function checkBookingFilters(query) {
   const data = {
     status: readText(query.status),
+    type: readText(query.type),
     search: readText(query.q),
     page: query.page === undefined ? 1 : readPositiveInt(query.page),
     limit: query.limit === undefined ? DEFAULT_LIMIT : readPositiveInt(query.limit),
@@ -71,6 +67,7 @@ export function checkBookingFilters(query) {
   if (data.status && !STATUSES.includes(data.status)) {
     errors.status = "status must be one of: " + STATUSES.join(", ") + ".";
   }
+  if (data.type && !STAY_TYPES.includes(data.type)) errors.type = "type must be hotel or chalet.";
   if (data.search.length > 100) errors.q = "q must be 100 characters or fewer.";
   if (data.page === null) errors.page = "page must be a whole number of 1 or more.";
   if (data.limit === null || data.limit > MAX_LIMIT) {
@@ -80,12 +77,13 @@ export function checkBookingFilters(query) {
   return { data, errors };
 }
 
-// A status the admin can choose: "confirmed" (for a pending booking) or "cancelled".
 export function checkBookingStatus(body) {
-  const data = { status: readText(body.status) };
+  const data = { status: readText(body.status), note: readText(body.note).replace(/\s+/g, " ") };
   const errors = {};
-  if (!["confirmed", "cancelled"].includes(data.status)) {
-    errors.status = "status must be confirmed or cancelled.";
+  if (!["confirmed", "rejected", "cancelled"].includes(data.status)) {
+    errors.status = "status must be confirmed, rejected or cancelled.";
   }
+  if (data.status === "rejected" && !data.note) errors.note = "Say why the request can't be accepted (it is sent to the customer).";
+  if (data.note.length > 255) errors.note = "The note must be 255 characters or fewer.";
   return { data, errors };
 }

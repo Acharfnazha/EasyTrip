@@ -1,7 +1,3 @@
-// Admin page: the tickets (flights, buses and trains). It uses GET /api/admin/tickets (the
-// table) and PATCH /api/admin/tickets/:id to confirm a pending ticket or to cancel one.
-// Cancelling gives the customer's credit back. The server only accepts these from an admin.
-// It works like js/admin-bookings.js: a ticket has a route where a booking has a stay.
 (function () {
   'use strict';
 
@@ -10,9 +6,11 @@
 
   const PAGE_SIZE = 10;
   const TYPING_DELAY = 300;
-  const STATUSES = { pending: 'Pending', confirmed: 'Confirmed', cancelled: 'Cancelled' };
+  const STATUSES = {
+    pending: 'Awaiting confirmation', confirmed: 'Confirmed', rejected: 'Rejected', cancelled: 'Cancelled',
+    completed: 'Completed', refunded: 'Refunded'
+  };
   const TRANSPORTS = { flight: 'Flight', bus: 'Bus', train: 'Train' };
-  // "premium" means something else on a plane and on a bus, so the names depend on the transport.
   const CLASSES = {
     flight: { economy: 'Economy', premium: 'Premium Economy', business: 'Business', first: 'First' },
     bus: { standard: 'Standard seating', premium: 'Premium seating' },
@@ -30,7 +28,7 @@
   const filters = q('[data-ticket-filters]');
 
   let page = 1;
-  let requestNumber = 0; // Only the answer to the newest list request is shown.
+  let requestNumber = 0;
   let typingTimer = null;
 
   function element(tag, className, content) {
@@ -45,7 +43,6 @@
     return '$' + amount.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
 
-  // A ticket's dates are plain days ("2027-03-01"), so they are read as local days.
   function showDay(iso) {
     return new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
@@ -62,7 +59,6 @@
     status.hidden = false;
   }
 
-  // Sends a request and returns { response, result }, or null when the server can't be reached.
   async function call(url, options) {
     try {
       const response = await fetch(url, options);
@@ -83,7 +79,6 @@
     return ticket.origin + ' to ' + ticket.destination;
   }
 
-  // A small button whose hidden text says which ticket it is for.
   function rowButton(label, ticket, extraClass) {
     const button = element('button', 'et-btn et-btn--outline admin-btn' + (extraClass ? ' ' + extraClass : ''));
     button.type = 'button';
@@ -107,21 +102,33 @@
         ticket.travelers + (ticket.travelers === 1 ? ' traveler' : ' travelers') + ' · ' + CLASSES[ticket.type][ticket.seatClass])
     );
 
-    // A plan saved before tickets had a price has no total, and was not paid with credit.
     const total = element('td', 'credit-amount');
     total.append(element('span', 'admin-table__name', ticket.total === null ? 'No price' : money(ticket.total)));
-    total.append(element('span', 'admin-table__sub', ticket.paidWithCredit === null ? 'Not paid with credit' : 'Paid with credit'));
+    total.append(element('span', 'admin-table__sub', ticket.paymentLabel || (ticket.paidWithCredit === null ? 'Not paid' : 'Paid from wallet')));
+    if (ticket.reference) total.append(element('span', 'admin-table__sub', 'Ref. ' + ticket.reference));
 
     const statusCell = document.createElement('td');
     statusCell.append(element('span', 'messages-badge messages-badge--' + ticket.status, STATUSES[ticket.status]));
 
     const actions = element('td', 'admin-table__actions');
+    if (ticket.invoice) {
+      const invoiceLink = element('a', 'et-btn et-btn--outline admin-btn', 'Invoice');
+      invoiceLink.href = '/api/invoices/' + ticket.invoice.id + '/pdf';
+      invoiceLink.target = '_blank';
+      invoiceLink.rel = 'noopener';
+      actions.append(invoiceLink);
+    }
     if (ticket.status === 'pending') {
       const confirmButton = rowButton('Confirm', ticket);
       confirmButton.addEventListener('click', function () { change(ticket, 'confirmed'); });
       actions.append(confirmButton);
     }
-    if (ticket.status !== 'cancelled') {
+    if (ticket.status === 'pending') {
+      const rejectButton = rowButton('Reject', ticket, 'admin-btn--danger');
+      rejectButton.addEventListener('click', function () { change(ticket, 'rejected'); });
+      actions.append(rejectButton);
+    }
+    if (ticket.status === 'confirmed') {
       const cancelButton = rowButton('Cancel', ticket, 'admin-btn--danger');
       cancelButton.addEventListener('click', function () { change(ticket, 'cancelled'); });
       actions.append(cancelButton);
@@ -147,7 +154,6 @@
     }
     const result = answer.result;
     const total = result.pagination.total;
-    // The status filter can empty the last page after a change: show the page before it.
     if (result.tickets.length === 0 && total > 0) {
       page = result.pagination.totalPages;
       return load();
@@ -163,28 +169,33 @@
   }
 
   async function change(ticket, newStatus) {
-    if (newStatus === 'cancelled') {
+    let note = '';
+    if (newStatus === 'rejected') {
+      note = window.prompt('Why can\'t ' + 'the ticket from ' + routeOf(ticket) + ' be confirmed? The customer receives this reason, and the reserved amount is released.', 'Not available on these dates');
+      if (note === null) return;
+      if (!note.trim()) return show('A reason is needed to reject a request.', 'error');
+    } else if (newStatus === 'confirmed') {
+      if (!window.confirm('Confirm ' + 'the ticket from ' + routeOf(ticket) + '? The payment is captured, an invoice is issued and emailed to the customer.')) return;
+    } else if (newStatus === 'cancelled') {
       const refund = ticket.paidWithCredit === null
         ? 'It was not paid with credit, so nothing is refunded.'
-        : money(ticket.paidWithCredit) + ' goes back to ' + ticket.user.name + "'s credit.";
+        : money(ticket.paidWithCredit) + ' is refunded to ' + ticket.user.name + "'s wallet.";
       if (!window.confirm('Cancel the ticket from ' + routeOf(ticket) + '? ' + refund)) return;
     }
 
     const answer = await call('/api/admin/tickets/' + ticket.id, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: newStatus })
+      body: JSON.stringify({ status: newStatus, note: note })
     });
-    // The table is drawn again either way: after an error it shows what the server has.
     await load();
     if (answer && answer.response.ok) {
       show(answer.result.message, 'success');
-      // The customers' credit changes after a refund, so the other sections read their data again.
       document.dispatchEvent(new CustomEvent('easytrip:bookings-changed'));
     } else {
       show(problem(answer, 'The ticket could not be changed.'), 'error');
     }
-    status.focus(); // The row's buttons were redrawn, so the focus goes to the message.
+    status.focus();
   }
 
   filters.addEventListener('submit', function (event) { event.preventDefault(); });
@@ -198,6 +209,5 @@
   prevButton.addEventListener('click', function () { page -= 1; load(); });
   nextButton.addEventListener('click', function () { page += 1; load(); });
 
-  // Start once account.js has checked that an admin is logged in.
   document.addEventListener('easytrip:admin-ready', load);
 })();

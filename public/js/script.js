@@ -1,4 +1,3 @@
-// Reveal on scroll. Content stays visible without JavaScript and when reduced motion is requested.
 (function () {
   const revealEls = document.querySelectorAll('.reveal')
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches

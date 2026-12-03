@@ -1,7 +1,3 @@
-// Admin page, database: a read-only view of every table. GET /api/admin/database lists the
-// tables, and GET /api/admin/database/:table gives one table's columns and one page of rows.
-// The server only accepts these from an admin, and hides the passwords, the session IDs and the
-// document numbers before it answers. Every value is shown with textContent, never as HTML.
 (function () {
   'use strict';
 
@@ -27,10 +23,10 @@
   const prevButton = q('[data-db-prev]');
   const nextButton = q('[data-db-next]');
 
-  let tables = null; // [{ name, rows, columns }], once loaded.
-  let current = null; // The name of the table on screen.
+  let tables = null;
+  let current = null;
   let page = 1;
-  let requestNumber = 0; // Only the answer to the newest request is shown.
+  let requestNumber = 0;
 
   function element(tag, className, content) {
     const el = document.createElement(tag);
@@ -49,7 +45,6 @@
     status.hidden = false;
   }
 
-  // Asks the server. Returns the answer's data, or null after showing what went wrong.
   async function ask(url) {
     let response;
     let result;
@@ -67,13 +62,10 @@
     return null;
   }
 
-  // The table named in the address, like "users" in admin.html#database/users.
   function tableInAddress() {
     const parts = window.location.hash.slice(1).split('/');
     return parts[0] === 'database' && parts[1] ? decodeURIComponent(parts[1]) : '';
   }
-
-  // ---------- The list of tables ----------
 
   function drawTableList() {
     tableList.replaceChildren.apply(tableList, tables.map(function (table) {
@@ -89,7 +81,6 @@
       item.append(link);
       return item;
     }));
-    // On a small screen the list is one row that scrolls sideways: bring the open table into view.
     const open = tableList.querySelector('[aria-current]');
     if (open) tableList.scrollLeft = open.offsetLeft - 16;
   }
@@ -103,9 +94,6 @@
     return true;
   }
 
-  // ---------- One table ----------
-
-  // The heading of a column: its name, its type, and what kind of key it is.
   function headerCell(column) {
     const th = element('th', NUMBER_TYPE.test(column.type) ? 'db-grid__number' : '');
     th.scope = 'col';
@@ -118,7 +106,6 @@
     if (column.unique) th.append(element('span', 'db-key', 'Unique'));
     if (column.protected) th.append(element('span', 'db-key', 'Hidden'));
     if (column.references) {
-      // A foreign key: the link opens the table it points to.
       const link = element('a', 'db-key db-key--link', '→ ' + column.references.table + '.' + column.references.column);
       link.href = '#database/' + encodeURIComponent(column.references.table);
       th.append(link);
@@ -136,7 +123,6 @@
     td.textContent = text;
     if (NUMBER_TYPE.test(column.type)) td.className = 'db-grid__number';
     if (column.protected) td.className = 'db-grid__protected';
-    // A long text is cut on screen. Hovering shows all of it.
     if (text.length > 40) td.title = text;
     return td;
   }
@@ -147,7 +133,6 @@
     const result = await ask('/api/admin/database/' + encodeURIComponent(current) + '?' + params.toString());
     if (thisRequest !== requestNumber || !result) return;
 
-    // The rows were deleted since the last page was shown: go back to the last page.
     const total = result.pagination.total;
     if (result.rows.length === 0 && total > 0) {
       page = result.pagination.totalPages;
@@ -176,13 +161,11 @@
     prevButton.disabled = page <= 1;
     nextButton.disabled = page >= totalPages;
 
-    // The list's count may be older than this answer: keep them the same.
     tables.forEach(function (table) { if (table.name === current) table.rows = total; });
     drawTableList();
     if (moveFocus) title.focus();
   }
 
-  // Shows the table named in the address, or the first table when the address names none.
   async function showFromAddress(moveFocus) {
     if (window.location.hash.slice(1).split('/')[0] !== 'database') return;
     if (!tables && !(await loadTables())) return;
@@ -213,12 +196,10 @@
     loadTable(false);
   });
 
-  // "Refresh" reads the tables and the rows again, to see what changed since the page opened.
   q('[data-db-refresh]').addEventListener('click', async function () {
     if (!(await loadTables())) return;
     if (current) await loadTable(false);
   });
 
-  // Start once account.js has checked that an admin is logged in.
   document.addEventListener('easytrip:admin-ready', function () { showFromAddress(false); });
 })();

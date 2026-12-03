@@ -1,9 +1,7 @@
-/* Who we are page (about.html) */
-
 .about-page {
-  --about-tint: #f3f8fb;
-  --about-body: #3d4a60;
-  --about-rule: #b9d6e8;
+  --about-tint: light-dark(#f3f8fb, #0a1119);
+  --about-body: light-dark(#3d4a60, #a8b4c7);
+  --about-rule: light-dark(#b9d6e8, #284150);
 }
 
 .about-page .about-section {
@@ -25,7 +23,7 @@
 
 .about-page .about-title {
   margin: 0 0 16px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(1.75rem, 1.35rem + 1.6vw, 2.5rem);
   font-weight: 700;
@@ -48,7 +46,7 @@
 
 .about-page .about-label {
   margin: 0 0 12px;
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: .12em;
@@ -60,10 +58,10 @@
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-weight: 600;
   text-decoration: underline;
-  text-decoration-color: rgba(0, 119, 168, .35);
+  text-decoration-color: light-dark(rgba(0, 119, 168, .35), rgba(109, 201, 254, 0.35));
   text-underline-offset: 4px;
   transition: color .2s ease, text-decoration-color .2s ease;
 }
@@ -81,7 +79,7 @@
 }
 
 .about-page .about-link:hover {
-  color: var(--et-primary-hover);
+  color: var(--et-primary-hover-fg);
   text-decoration-color: currentColor;
 }
 
@@ -103,7 +101,7 @@
 
 .about-page .about-hero__eyebrow {
   margin: 0 0 12px;
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-size: 16px;
   font-weight: 600;
 }
@@ -111,7 +109,7 @@
 .about-page .about-hero__title {
   max-width: 16ch;
   margin: 0 0 20px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(2.25rem, 1.5rem + 3vw, 3.5rem);
   font-weight: 700;
@@ -237,7 +235,7 @@
 
 .about-page .about-feature__title {
   margin: 0 0 8px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(1.375rem, 1.2rem + .6vw, 1.625rem);
   font-weight: 600;
@@ -266,7 +264,7 @@
   align-items: center;
   gap: 4px 10px;
   margin: 0 0 6px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 19px;
   font-weight: 600;
@@ -277,7 +275,7 @@
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--et-ice);
-  color: var(--et-royal);
+  color: var(--et-royal-fg);
   font: 600 12px/1.6 var(--et-font);
   letter-spacing: .02em;
 }
@@ -304,7 +302,7 @@
 
 .about-page .about-principle__term {
   margin-bottom: 8px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 20px;
   font-weight: 600;
@@ -332,7 +330,7 @@
   padding: 28px 28px 24px;
   border: 1px solid var(--et-line);
   border-radius: var(--et-radius);
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .about-page .about-stage--next {
@@ -342,7 +340,7 @@
 
 .about-page .about-stage__title {
   margin: 0 0 14px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 18px;
   font-weight: 600;
@@ -398,7 +396,7 @@
 
 .about-page .about-cta__title {
   margin: 0 0 8px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem);
   font-weight: 700;

@@ -1,14 +1,12 @@
-/* Contact page (contact.html) */
-
 .contact-page {
   --contact-night: #07111f;
-  --contact-surface: #f3f8fb;
-  --contact-field-line: #7a8ca3;
-  --contact-error: #b42318;
-  --contact-error-bg: #fef3f2;
-  --contact-success: #067647;
-  --contact-success-bg: #ecfdf3;
-  --contact-warn: #b54708;
+  --contact-surface: light-dark(#f3f8fb, #0a1119);
+  --contact-field-line: light-dark(#7a8ca3, #4e5f74);
+  --contact-error: light-dark(#b42318, #ff9c8c);
+  --contact-error-bg: light-dark(#fef3f2, #2a1d1c);
+  --contact-success: light-dark(#067647, #79d4a0);
+  --contact-success-bg: light-dark(#ecfdf3, #15231c);
+  --contact-warn: light-dark(#b54708, #ffa178);
 }
 
 .contact-page .contact-hero {
@@ -102,12 +100,12 @@
   border: 1px solid var(--et-line);
   border-top: 4px solid var(--et-primary);
   border-radius: 20px;
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .contact-page .contact-form-card__title {
   margin: 0 0 4px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(1.5rem, 1.2rem + .8vw, 1.9rem);
   font-weight: 700;
@@ -162,20 +160,20 @@
   padding: 0 14px;
   border: 1px solid var(--contact-field-line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--et-surface);
   color: var(--et-ink);
-  font: 16px/1.3 var(--et-font);   /* 16px stops iOS zooming into the field */
+  font: 16px/1.3 var(--et-font);
   transition: border-color .2s ease;
 }
 
 .contact-page .contact-form__input:hover {
-  border-color: var(--et-royal);
+  border-color: var(--et-royal-line);
 }
 
 .contact-page .contact-form__select {
   appearance: none;
   padding-right: 44px;
-  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23001B48' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 20px;
+  background: var(--et-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23001B48' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 20px;
   cursor: pointer;
 }
 
@@ -232,7 +230,7 @@
   flex: 1 1 22rem;
   gap: 8px;
   margin: 0;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
   font-size: 14.5px;
   line-height: 1.45;
 }
@@ -243,7 +241,7 @@
   height: 18px;
   margin-top: 1px;
   fill: none;
-  stroke: var(--et-royal);
+  stroke: var(--et-royal-fg);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -372,7 +370,7 @@
 
 .contact-page .contact-guidance__title {
   margin: 0 0 14px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 1.35rem;
   font-weight: 700;
@@ -381,7 +379,7 @@
 
 .contact-page .contact-guidance__heading {
   margin: 28px 0 8px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-size: 16.5px;
   font-weight: 700;
 }
@@ -418,7 +416,7 @@
 .contact-page .contact-guidance__topics li {
   position: relative;
   padding-left: 18px;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
 }
 
 .contact-page .contact-guidance__topics li::before {
@@ -435,9 +433,9 @@
 .contact-page .contact-guidance__private {
   margin-top: 24px;
   padding: 14px 16px;
-  border-left: 3px solid var(--et-royal);
+  border-left: 3px solid var(--et-royal-line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .contact-page .contact-guidance__private .contact-guidance__heading {
@@ -448,7 +446,7 @@
 .contact-page .contact-guidance__private p,
 .contact-page .contact-guidance__text {
   margin: 0;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
   font-size: 15.5px;
 }
 
@@ -458,7 +456,7 @@
 
 .contact-page .contact-more__title {
   margin: 0 0 20px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(1.4rem, 1.2rem + .7vw, 1.8rem);
   font-weight: 700;
@@ -484,7 +482,7 @@
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-size: 17px;
   font-weight: 700;
   text-decoration: underline;
@@ -494,7 +492,7 @@
 }
 
 .contact-page .contact-more__link:hover {
-  color: var(--et-primary-hover);
+  color: var(--et-primary-hover-fg);
   text-decoration-color: currentColor;
 }
 
@@ -508,7 +506,7 @@
 
 .contact-page .contact-more__text {
   margin: 0;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
   font-size: 15.5px;
 }
 
@@ -528,7 +526,7 @@
     padding: 24px;
     border: 1px solid var(--et-line);
     border-radius: 16px;
-    background: #fff;
+    background: var(--et-surface);
   }
 
   .contact-page .contact-guidance__private {

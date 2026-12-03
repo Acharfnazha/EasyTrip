@@ -1,6 +1,3 @@
-// Forgot password (forgot-password.html): step 1 sends the email (POST /api/auth/forgot-password),
-// step 2 sends the code from the email and the new password (POST /api/auth/reset-password).
-// The server answers the same way whether the email has an account or not, so the page does too.
 (function () {
   'use strict';
 
@@ -21,10 +18,9 @@
   let resendTimer = null;
 
   function homeFor(user) {
-    return user.role === 'admin' ? 'admin.html' : 'account.html';
+    return user.role === 'admin' ? 'admin.html' : user.role === 'provider' ? 'provider.html' : 'account.html';
   }
 
-  // Sends JSON and returns { response, result }, or null when the server can't be reached.
   async function call(url, body) {
     try {
       const response = await fetch(url, {
@@ -38,7 +34,6 @@
     }
   }
 
-  // The message under one field of a form.
   function setError(formElement, name, message) {
     const field = formElement.elements[name];
     const text = formElement.querySelector('[data-error-for="' + name + '"]');
@@ -54,7 +49,6 @@
     });
   }
 
-  // Shows the server's messages under their fields. Returns the first wrong field.
   function showFieldErrors(formElement, fields) {
     let first = null;
     Object.keys(fields || {}).forEach(function (name) {
@@ -71,7 +65,6 @@
     status.hidden = !message;
   }
 
-  // "Send a new code" waits a minute between two codes. The button counts the seconds down.
   function startResendWait(seconds) {
     clearInterval(resendTimer);
     let left = seconds;
@@ -88,7 +81,6 @@
     }, 1000);
   }
 
-  // step is the server's answer: { email, sentByEmail, resendIn }.
   function showCodeStep(step) {
     codeStep.querySelector('[data-reset-masked]').textContent = step.email;
     terminalNote.hidden = step.sentByEmail;
@@ -98,7 +90,6 @@
     startResendWait(step.resendIn);
     emailStep.hidden = true;
     codeStep.hidden = false;
-    // The address remembers the step, so reloading the page keeps the code form.
     window.history.replaceState(null, '', 'forgot-password.html?step=code');
     form.elements.code.focus();
   }
@@ -113,8 +104,6 @@
     if (message) emailError.focus();
     else emailForm.elements.email.focus();
   }
-
-  // ---------- Step 1: the email ----------
 
   emailForm.addEventListener('submit', async function (event) {
     event.preventDefault();
@@ -153,14 +142,11 @@
     emailError.focus();
   });
 
-  // ---------- Step 2: the code and the new password ----------
-
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
     showStatus('');
     clearErrors(form);
 
-    // The same checks as the server, so the most common mistakes show at once.
     const code = form.elements.code.value.replace(/\s/g, '');
     const password = form.elements.password.value;
     const wrong = [];
@@ -189,7 +175,6 @@
       return;
     }
     if (answer.response.ok) {
-      // The new password is saved and the user is logged in.
       window.location.href = homeFor(answer.result.user);
       return;
     }
@@ -235,7 +220,6 @@
     showEmailStep('');
   });
 
-  // After a reload during step 2, the server still knows the reset.
   async function init() {
     if (new URLSearchParams(window.location.search).get('step') !== 'code') return;
     const answer = await call('/api/auth/forgot-password');

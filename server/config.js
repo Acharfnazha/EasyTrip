@@ -1,5 +1,3 @@
-// The server's settings. They are read from the .env file, so the MySQL password and the
-// session secret are never written in the code (and never committed to Git).
 import path from "path";
 import dotenv from "dotenv";
 import rootDir from "./utils/path.js";
@@ -11,14 +9,10 @@ const port = Number(process.env.PORT) || 3000;
 const config = {
   port: port,
 
-  // The site's address, written in the emails ("see it on your account page: ..."). On a real
-  // server, set SITE_URL in .env to its address, like https://easytrip.example.
   siteUrl: (process.env.SITE_URL || "").trim().replace(/\/+$/, "") || `http://localhost:${port}`,
 
-  // On a real server, NODE_ENV=production makes the session cookie HTTPS-only.
   isProduction: process.env.NODE_ENV === "production",
 
-  // The secret used to sign the session cookie, so nobody can fake a session ID.
   sessionSecret: process.env.SESSION_SECRET,
 
   db: {
@@ -29,23 +23,49 @@ const config = {
     database: process.env.DB_NAME || "easytrip_db",
   },
 
-  // true (the default): only a user whose identity an admin verified can book a stay or buy a
-  // ticket. Set REQUIRE_VERIFIED_ID=false in .env to let every logged-in user book.
   requireVerifiedId: (process.env.REQUIRE_VERIFIED_ID || "true").trim().toLowerCase() !== "false",
 
-  // The Gmail account that sends the login codes. The password is a Google "app password", not
-  // the account's real password. Google shows it in four groups; the spaces are not part of it.
   mail: {
     user: (process.env.GMAIL_USER || "").trim(),
     password: (process.env.GMAIL_APP_PASSWORD || "").replace(/\s/g, ""),
   },
 
-  // "Continue with Google": the OAuth client made in the Google Cloud Console. The redirect
-  // address must be the same one that is written in the console.
   google: {
     clientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),
     clientSecret: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
     redirectUri: (process.env.GOOGLE_REDIRECT_URI || "").trim() || `http://localhost:${port}/api/auth/google/callback`,
+  },
+
+  email: {
+    fromName: (process.env.EMAIL_FROM_NAME || "EasyTrip").trim(),
+    replyTo: (process.env.EMAIL_REPLY_TO || process.env.GMAIL_USER || "").trim(),
+    supportEmail: (process.env.SUPPORT_EMAIL || process.env.EMAIL_REPLY_TO || process.env.GMAIL_USER || "").trim(),
+    supportPhone: (process.env.SUPPORT_PHONE || "").trim(),
+    maxAttempts: 5,
+  },
+
+  currency: "USD",
+
+  commissionPercent: Math.min(Math.max(Number(process.env.PLATFORM_COMMISSION_PERCENT) || 0, 0), 50),
+
+  bookings: {
+    confirmHours: Math.max(Number(process.env.BOOKING_CONFIRM_HOURS) || 48, 1),
+    reminderHours: Math.max(Number(process.env.BOOKING_REMINDER_HOURS) || 48, 1),
+  },
+
+  identity: {
+    autoApprove: (process.env.ID_AUTO_APPROVE || "off").trim().toLowerCase() === "on",
+    biometricProvider: (process.env.ID_BIOMETRIC_PROVIDER || "local").trim().toLowerCase(),
+    faceMatchValidated: (process.env.ID_FACE_MATCH_VALIDATED || "").trim().toLowerCase() === "true",
+    retentionDays: Math.max(Number(process.env.ID_DATA_RETENTION_DAYS) || 180, 7),
+  },
+
+  schedulerEnabled: (process.env.SCHEDULER_ENABLED || "true").trim().toLowerCase() !== "false",
+
+  invoice: {
+    companyName: (process.env.INVOICE_COMPANY_NAME || "EasyTrip").trim(),
+    companyAddress: (process.env.INVOICE_COMPANY_ADDRESS || "").trim(),
+    companyRegistration: (process.env.INVOICE_COMPANY_REGISTRATION || "").trim(),
   },
 };
 

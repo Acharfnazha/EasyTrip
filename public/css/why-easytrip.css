@@ -1,10 +1,8 @@
-/* Why choose EasyTrip page (why-easytrip.html) */
-
 .why-page {
-  --why-tint: #f3f8fb;
-  --why-body: #3d4a60;
-  --why-rule: #b9d6e8;
-  --why-connector: #c9d8e4;
+  --why-tint: light-dark(#f3f8fb, #0a1119);
+  --why-body: light-dark(#3d4a60, #a8b4c7);
+  --why-rule: light-dark(#b9d6e8, #284150);
+  --why-connector: light-dark(#c9d8e4, #323e48);
 }
 
 .why-page .why-section {
@@ -22,7 +20,7 @@
 
 .why-page .why-title {
   margin: 0 0 16px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(1.75rem, 1.35rem + 1.6vw, 2.5rem);
   font-weight: 700;
@@ -44,10 +42,10 @@
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-weight: 600;
   text-decoration: underline;
-  text-decoration-color: rgba(0, 119, 168, .35);
+  text-decoration-color: light-dark(rgba(0, 119, 168, .35), rgba(109, 201, 254, 0.35));
   text-underline-offset: 4px;
   transition: color .2s ease, text-decoration-color .2s ease;
 }
@@ -65,7 +63,7 @@
 }
 
 .why-page .why-link:hover {
-  color: var(--et-primary-hover);
+  color: var(--et-primary-hover-fg);
   text-decoration-color: currentColor;
 }
 
@@ -77,14 +75,14 @@
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--et-ice);
-  color: var(--et-royal);
+  color: var(--et-royal-fg);
   font: 600 12px/1.6 var(--et-font);
   letter-spacing: .02em;
 }
 
 .why-page .why-hero {
   padding-top: 56px;
-  background: linear-gradient(to bottom, var(--why-tint) calc(100% - 120px), #fff 0);
+  background: linear-gradient(to bottom, var(--why-tint) calc(100% - 120px), var(--et-surface) 0);
 }
 
 .why-page .why-hero__copy {
@@ -94,7 +92,7 @@
 
 .why-page .why-hero__eyebrow {
   margin: 0 0 12px;
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-size: 16px;
   font-weight: 600;
 }
@@ -102,7 +100,7 @@
 .why-page .why-hero__title {
   max-width: 20ch;
   margin: 0 0 20px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(2.25rem, 1.5rem + 3vw, 3.5rem);
   font-weight: 700;
@@ -199,7 +197,7 @@
 }
 
 .why-page .why-reason__term {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 20px;
   font-weight: 600;
@@ -264,7 +262,7 @@
   align-items: center;
   gap: 4px 10px;
   margin: 0 0 8px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 19px;
   font-weight: 600;
@@ -283,7 +281,6 @@
   align-self: flex-start;
 }
 
-/* The last step has no connector line, so its status tag sits there and the step titles stay level. */
 .why-page .why-step:last-child .why-tag {
   position: absolute;
   top: 9px;
@@ -300,7 +297,7 @@
   padding: 32px;
   border: 1px solid var(--et-line);
   border-radius: var(--et-radius);
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .why-page .why-panel--future {
@@ -314,20 +311,20 @@
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--et-ice);
-  color: var(--et-royal);
+  color: var(--et-royal-fg);
   font: 600 12px/1.6 var(--et-font);
   letter-spacing: .02em;
 }
 
 .why-page .why-panel--future .why-panel__label {
   border: 1px solid var(--why-rule);
-  background: #fff;
+  background: var(--et-surface);
   color: var(--et-muted);
 }
 
 .why-page .why-panel__title {
   margin: 0 0 16px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 20px;
   font-weight: 600;
@@ -460,7 +457,7 @@
 
   .why-page .why-hero {
     padding-top: 40px;
-    background: linear-gradient(to bottom, var(--why-tint) calc(100% - 80px), #fff 0);
+    background: linear-gradient(to bottom, var(--why-tint) calc(100% - 80px), var(--et-surface) 0);
   }
 
   .why-page .why-hero__copy,

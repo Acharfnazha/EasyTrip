@@ -1,136 +1,136 @@
-// Sends the site's emails from a Gmail account (nodemailer). The account and its app password
-// are in .env (GMAIL_USER and GMAIL_APP_PASSWORD), never in the code.
+import fs from "fs";
+import path from "path";
 import nodemailer from "nodemailer";
+import sharp from "sharp";
 import config from "../config.js";
+import rootDir from "./path.js";
 
-// false until both settings are filled in. The login then prints the code in the server's
-// terminal instead (see deliverCode in controllers/auth.js), and no notice is sent.
-export const emailIsSetUp = Boolean(config.mail.user && config.mail.password);
+const smtp = {
+  host: (process.env.SMTP_HOST || "").trim(),
+  port: Number(process.env.SMTP_PORT) || 587,
+  secure: (process.env.SMTP_SECURE || "").trim().toLowerCase() === "true",
+  user: (process.env.SMTP_USER || "").trim(),
+  pass: process.env.SMTP_PASS || "",
+};
+const isTest = process.env.NODE_ENV === "test" || (process.env.EMAIL_DELIVERY || "").trim().toLowerCase() === "off";
 
-const transporter = emailIsSetUp
-  ? nodemailer.createTransport({
-      service: "gmail",
-      auth: { user: config.mail.user, pass: config.mail.password },
-    })
-  : null;
+export const emailIsSetUp = !isTest && Boolean(smtp.host || (config.mail.user && config.mail.password));
+export const SENDER_ADDRESS = (process.env.EMAIL_FROM || "").trim() || config.mail.user || smtp.user;
 
-// Addresses that can never get email: these names are reserved for examples and tests, and
-// the test accounts in seed.sql use them. Sending to them would only fill the sender's inbox
-// with "address not found" answers.
+let transporter = null;
+if (emailIsSetUp) {
+  transporter = smtp.host
+    ? nodemailer.createTransport({ host: smtp.host, port: smtp.port, secure: smtp.secure, auth: smtp.user ? { user: smtp.user, pass: smtp.pass } : undefined })
+    : nodemailer.createTransport({ service: "gmail", auth: { user: config.mail.user, pass: config.mail.password } });
+}
+
 const TEST_DOMAINS = /(@|\.)(example\.(com|net|org)|test|example|invalid|localhost)$/i;
 
 export function canGetEmail(address) {
-  return !TEST_DOMAINS.test(address);
+  return !TEST_DOMAINS.test(String(address || ""));
 }
 
-// Text from a form (a name, a note) is escaped before it goes into an email's HTML.
-function escapeHtml(text) {
-  return String(text).replace(/[&<>"']/g, (char) => {
-    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
-  });
+export function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
 }
 
-// The frame every email has: the EasyTrip bar on top, then the content.
-function emailPage(content) {
-  return `
-    <div style="max-width:480px;margin:0 auto;font-family:Arial,Helvetica,sans-serif;color:#13203a">
-      <div style="padding:20px 24px;border-radius:12px 12px 0 0;background:#001B48;color:#ffffff;font-size:20px;font-weight:bold">EasyTrip</div>
-      <div style="padding:24px;border:1px solid #dbe5ee;border-top:0;border-radius:0 0 12px 12px">${content}
-      </div>
-    </div>`;
+let logoPromise = null;
+function logoPng() {
+  if (!logoPromise) {
+    logoPromise = sharp(fs.readFileSync(path.join(rootDir, "public", "assets", "images", "brand", "logo.svg")), { density: 300 })
+      .resize({ height: 80 }).png().toBuffer().catch(() => null);
+  }
+  return logoPromise;
 }
 
-// The email with a 6-digit code: for a login (purpose "login") or to choose a new password
-// (purpose "reset"). It has a text version and an HTML version; the mail app shows the one it
-// prefers.
-const CODE_WORDS = {
-  login: {
-    subject: "is your EasyTrip login code",
-    intro: "Your login code is:",
-    ignore: "If you didn't try to log in, you can ignore this email: nobody can log in without the code.",
-  },
-  reset: {
-    subject: "is your EasyTrip password reset code",
-    intro: "To choose a new password, enter this code:",
-    ignore: "If you didn't ask for a new password, you can ignore this email: your password stays the same.",
-  },
-};
+const SIGN_OFF = ["Best regards,", "The EasyTrip Team"];
 
-export async function sendCode(user, code, minutes, purpose) {
-  const words = CODE_WORDS[purpose];
-  const text = [
-    `Hello ${user.first_name},`,
-    "",
-    `${words.intro} ${code}`,
-    "",
-    `It works for ${minutes} minutes. ${words.ignore}`,
-    "",
-    "EasyTrip",
-  ].join("\n");
-
-  const html = emailPage(`
-        <p style="margin:0 0 16px;font-size:16px">Hello ${escapeHtml(user.first_name)},</p>
-        <p style="margin:0 0 12px;font-size:16px">${words.intro}</p>
-        <p style="margin:0 0 16px;padding:16px;border-radius:10px;background:#e8f4fa;color:#001B48;font-size:32px;font-weight:bold;letter-spacing:8px;text-align:center">${code}</p>
-        <p style="margin:0;color:#56627a;font-size:14px;line-height:1.5">It works for ${minutes} minutes. ${escapeHtml(words.ignore)}</p>`);
-
-  await transporter.sendMail({
-    from: `"EasyTrip" <${config.mail.user}>`,
-    to: user.email,
-    subject: `${code} ${words.subject}`,
-    text: text,
-    html: html,
-  });
+function supportLine() {
+  const parts = [];
+  if (config.email.supportEmail) parts.push(config.email.supportEmail);
+  if (config.email.supportPhone) parts.push(config.email.supportPhone);
+  return parts.length ? `Need help? Contact EasyTrip support: ${parts.join(" · ")}` : `Need help? Contact us at ${config.siteUrl}/contact.html`;
 }
 
-// Builds a notice: an email that tells someone what happened (a booking was saved, credit was
-// added). notice is { subject, greeting, lines: [text], details: [[label, value]], closing }.
-// It returns the text and HTML versions; sendNotice sends them. The two are separate so the
-// tests can check the content without sending anything.
 export function buildNotice(notice) {
-  const details = notice.details || [];
+  const details = (notice.details || []).filter(([, value]) => value !== undefined && value !== null && value !== "");
+  const notes = notice.notes || [];
+
   const text = [
     notice.greeting,
     "",
-    ...notice.lines,
-    ...(details.length > 0 ? ["", ...details.map(([label, value]) => `${label}: ${value}`)] : []),
-    ...(notice.closing ? ["", notice.closing] : []),
+    ...notice.lines.flatMap((line) => [line, ""]),
+    ...(details.length > 0 ? [...details.map(([label, value]) => `${label}: ${value}`), ""] : []),
+    ...(notice.button ? [`${notice.button.label}: ${notice.button.url}`, ""] : []),
+    ...(notice.closing ? [notice.closing, ""] : []),
+    ...(notice.security ? [notice.security, ""] : []),
+    ...notes.flatMap((note) => [note, ""]),
+    ...SIGN_OFF,
     "",
-    "EasyTrip",
+    "--",
+    supportLine(),
   ].join("\n");
 
-  const rows = details
-    .map(([label, value]) => `
+  const rows = details.map(([label, value]) => `
             <tr>
-              <td style="padding:6px 12px 6px 0;color:#56627a;font-size:14px;vertical-align:top">${escapeHtml(label)}</td>
-              <td style="padding:6px 0;font-size:14px;font-weight:bold;text-align:right">${escapeHtml(value)}</td>
-            </tr>`)
-    .join("");
+              <td style="padding:10px 12px 10px 0;border-bottom:1px solid #e6edf3;color:#56627a;font-size:14px;vertical-align:top">${escapeHtml(label)}</td>
+              <td style="padding:10px 0;border-bottom:1px solid #e6edf3;color:#13203a;font-size:14px;font-weight:600;text-align:right;vertical-align:top">${escapeHtml(value)}</td>
+            </tr>`).join("");
 
-  const html = emailPage(`
-        <p style="margin:0 0 16px;font-size:16px">${escapeHtml(notice.greeting)}</p>
-        ${notice.lines.map((line) => `<p style="margin:0 0 12px;font-size:16px;line-height:1.5">${escapeHtml(line)}</p>`).join("\n        ")}
-        ${rows ? `<table style="width:100%;margin:4px 0 16px;border-top:1px solid #dbe5ee;border-collapse:collapse">${rows}
-        </table>` : ""}
-        ${notice.closing ? `<p style="margin:0;color:#56627a;font-size:14px;line-height:1.5">${escapeHtml(notice.closing)}</p>` : ""}`);
+  const button = notice.button ? `
+          <table role="presentation" cellspacing="0" cellpadding="0" style="margin:8px 0 20px"><tr>
+            <td style="border-radius:10px;background:#0077A8">
+              <a href="${escapeHtml(notice.button.url)}" style="display:inline-block;padding:12px 22px;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;border-radius:10px">${escapeHtml(notice.button.label)}</a>
+            </td></tr></table>` : "";
 
-  return { subject: notice.subject, text: text, html: html };
+  const html = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>${escapeHtml(notice.subject)}</title></head>
+<body style="margin:0;padding:0;background:#eef3f7">
+  <div style="display:none;max-height:0;overflow:hidden">${escapeHtml(notice.lines[0] || notice.subject)}</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef3f7;padding:24px 12px">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;font-family:Inter,Arial,Helvetica,sans-serif;color:#13203a">
+        <tr><td style="padding:18px 24px;border-radius:14px 14px 0 0;background:#001B48">
+          <img src="cid:easytrip-logo" alt="" height="32" style="vertical-align:middle;height:32px;border:0">
+          <span style="vertical-align:middle;margin-left:8px;color:#ffffff;font-size:20px;font-weight:800;letter-spacing:.2px">Easy<span style="color:#97CADB">Trip</span></span>
+        </td></tr>
+        <tr><td style="padding:28px 24px 8px;background:#ffffff">
+          ${notice.heading ? `<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#001B48">${escapeHtml(notice.heading)}</h1>` : ""}
+          <p style="margin:0 0 16px;font-size:16px">${escapeHtml(notice.greeting)}</p>
+          ${notice.lines.map((line) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.55">${escapeHtml(line)}</p>`).join("\n          ")}
+          ${rows ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:6px 0 20px;border-top:1px solid #e6edf3;border-collapse:collapse">${rows}
+          </table>` : ""}
+          ${button}
+          ${notice.closing ? `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#33405a">${escapeHtml(notice.closing)}</p>` : ""}
+          ${notice.security ? `<p style="margin:0 0 14px;padding:12px 14px;border-radius:10px;background:#fff6e5;color:#6b4a00;font-size:14px;line-height:1.5">${escapeHtml(notice.security)}</p>` : ""}
+          ${notes.map((note) => `<p style="margin:0 0 10px;color:#56627a;font-size:13px;line-height:1.5">${escapeHtml(note)}</p>`).join("\n          ")}
+          <p style="margin:18px 0 22px;font-size:15px;line-height:1.55">${SIGN_OFF.map(escapeHtml).join("<br>")}</p>
+        </td></tr>
+        <tr><td style="padding:16px 24px;border-radius:0 0 14px 14px;background:#f6f9fb;border-top:1px solid #e6edf3;color:#56627a;font-size:12px;line-height:1.5">
+          ${escapeHtml(supportLine())}<br>
+          <a href="${escapeHtml(config.siteUrl)}" style="color:#0077A8;text-decoration:none">${escapeHtml(config.siteUrl.replace(/^https?:\/\//, ""))}</a>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
+
+  return { subject: notice.subject, text, html };
 }
 
-// Sends a notice to one address, in the background. It never stops the request that caused
-// it: the booking (or the credit change) is already saved, so a problem with the email is
-// only written in the server's log. Nothing is sent while email isn't set up, or to a test
-// address.
-export function sendNotice(to, notice) {
-  if (!emailIsSetUp || !canGetEmail(to)) return;
-  const email = buildNotice(notice);
-  transporter
-    .sendMail({ from: `"EasyTrip" <${config.mail.user}>`, to: to, ...email })
-    .catch((error) => {
-      console.error(`A notice email could not be sent (${error.code || error.message}).`);
-    });
+export async function deliver({ to, subject, html, text, attachments = [] }) {
+  if (!transporter) throw Object.assign(new Error("Email is not set up"), { code: "NOT_SET_UP" });
+  const logo = await logoPng();
+  await transporter.sendMail({
+    from: { name: config.email.fromName, address: SENDER_ADDRESS },
+    replyTo: config.email.replyTo || undefined,
+    to,
+    subject,
+    text,
+    html,
+    attachments: [...(logo ? [{ filename: "easytrip-logo.png", content: logo, cid: "easytrip-logo" }] : []), ...attachments],
+  });
 }
 
-// The address that gets "a customer booked something" notices: the site's own Gmail account,
-// which the admin reads. Empty while email isn't set up.
-export const TEAM_ADDRESS = config.mail.user;
+export const TEAM_ADDRESS = (process.env.TEAM_EMAIL || "").trim() || config.mail.user || config.email.supportEmail;

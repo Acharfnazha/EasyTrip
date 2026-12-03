@@ -1,7 +1,3 @@
-/* Admin dashboard (admin.html): the side menu, the overview, and the database viewer.
-   It is loaded after styles.css and auth.css, and reuses their colours, buttons, form fields,
-   tables and dialogs. */
-
 .admin-app {
   --admin-side-w: 248px;
   --admin-side-text: #c5d6ea;
@@ -9,7 +5,6 @@
   min-height: 100vh;
 }
 
-/* Many boxes here set "display", which would show an element that has the hidden attribute. */
 .admin-app [hidden] {
   display: none !important;
 }
@@ -23,8 +18,6 @@
 .admin-app__wait.auth-status {
   padding: 14px 16px;
 }
-
-/* ---------- The layout: side menu and content ---------- */
 
 .admin-shell {
   display: grid;
@@ -63,7 +56,7 @@
   height: 44px;
   flex-shrink: 0;
   border-radius: 12px;
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .auth-page a.admin-side__brand,
@@ -85,12 +78,11 @@
 }
 
 .admin-nav {
-  position: relative; /* js/admin-nav.js measures the links from this box */
+  position: relative;
   display: grid;
   gap: 4px;
 }
 
-/* .auth-page colours every link blue. These rules give the menu its own colours. */
 .auth-page a.admin-nav__link,
 .auth-page a.admin-side__action,
 .admin-side__action {
@@ -118,7 +110,6 @@
   color: #fff;
 }
 
-/* The section on screen: a lighter row with a sky-blue marker on its left edge. */
 .auth-page a.admin-nav__link[aria-current="page"] {
   background: rgba(255, 255, 255, .12);
   box-shadow: inset 3px 0 0 #5cc8f2;
@@ -142,8 +133,8 @@
   margin-left: auto;
   padding: 3px 7px;
   border-radius: 999px;
-  background: #ffd9a8;
-  color: #5c2500;
+  background: light-dark(#ffd9a8, #3e2300);
+  color: light-dark(#5c2500, #efac8a);
   font-size: 12.5px;
   font-weight: 700;
   text-align: center;
@@ -194,8 +185,6 @@
   margin-inline: auto;
 }
 
-/* ---------- The top of a section ---------- */
-
 .admin-head {
   display: flex;
   flex-wrap: wrap;
@@ -206,7 +195,7 @@
 }
 
 .admin-head__title {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 700 30px/1.15 var(--et-display);
 }
 
@@ -218,17 +207,15 @@
   line-height: 1.5;
 }
 
-/* ---------- Cards ---------- */
-
 .admin-card {
   padding: 22px 24px 24px;
   border: 1px solid var(--et-line);
   border-radius: 14px;
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .admin-card__title {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 700 18px/1.25 var(--et-display);
 }
 
@@ -249,12 +236,10 @@
 
 .admin-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr); /* minmax(0, ...) lets a card shrink instead of overflowing */
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   margin-top: 20px;
 }
-
-/* ---------- Overview: the totals ---------- */
 
 .admin-kpis {
   display: grid;
@@ -271,7 +256,7 @@
   padding: 18px 20px;
   border: 1px solid var(--et-line);
   border-radius: 14px;
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .admin-kpi__label {
@@ -282,7 +267,7 @@
 
 .admin-kpi__value {
   margin-top: 10px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 700 34px/1 var(--et-display);
   font-variant-numeric: tabular-nums;
 }
@@ -294,13 +279,9 @@
   line-height: 1.35;
 }
 
-/* The inbox total is the one that asks for an action, so it gets the warm marker that the
-   "New" badge uses in the messages table. With nothing new it looks like the other totals. */
 .admin-kpi--inbox:not(:has([data-value="0"])) {
   box-shadow: inset 0 3px 0 #e58a2b;
 }
-
-/* ---------- Overview: the bar charts ---------- */
 
 .admin-bars {
   display: grid;
@@ -325,11 +306,10 @@
   white-space: nowrap;
 }
 
-/* The track's left edge is the chart's zero line. */
 .admin-bars__track {
   display: block;
   height: 14px;
-  border-left: 1px solid #b9c7d6;
+  border-left: 1px solid light-dark(#b9c7d6, #384450);
 }
 
 .admin-bars__bar {
@@ -351,8 +331,6 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
-
-/* ---------- Overview: newest accounts and latest messages ---------- */
 
 .admin-feed {
   margin: 12px 0 0;
@@ -403,8 +381,6 @@
   flex-shrink: 0;
 }
 
-/* ---------- Stays and messages: tighter than the public forms ---------- */
-
 .admin-app .admin-filters .auth-form__input,
 .db-view__order .auth-form__input {
   min-height: 44px;
@@ -424,17 +400,14 @@
 }
 
 .admin-app .admin-table tbody tr:hover {
-  background: #f8fbfd;
+  background: light-dark(#f8fbfd, #0a1119);
 }
-
-/* ---------- Bookings and customers ---------- */
 
 .admin-filters--one {
   grid-template-columns: minmax(0, 1fr);
   max-width: 520px;
 }
 
-/* Search, then two choices (the tickets list). On a phone they stack, like the other filters. */
 @media (min-width: 40em) {
   .admin-filters--three {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
@@ -442,17 +415,14 @@
 }
 
 .admin-table__credit {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-weight: 700;
 }
 
-/* An account that can't book: its credit is 0. */
 .admin-table__credit--none {
   color: var(--et-muted);
   font-weight: 400;
 }
-
-/* The credit dialog (js/admin-users.js) */
 
 .admin-credit__now {
   display: flex;
@@ -467,7 +437,7 @@
 }
 
 .admin-credit__now strong {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 700 28px/1 var(--et-display);
   font-variant-numeric: tabular-nums;
 }
@@ -516,10 +486,8 @@
 }
 
 .admin-feed__amount--in {
-  color: #11603a;
+  color: light-dark(#11603a, #88d1a4);
 }
-
-/* ---------- Verifications (js/admin-verifications.js) ---------- */
 
 .admin-dialog--wide {
   width: min(900px, calc(100% - 24px));
@@ -545,8 +513,6 @@
   object-fit: contain;
 }
 
-/* The camera check's four photos, under the selfie. They are mirrored, like the camera
-   check showed them, so "Turned left" looks like a turn to the left. */
 .verify-review__frames {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -583,11 +549,10 @@
   margin-top: 0;
 }
 
-/* A check that didn't pass, written next to the detail. */
 .verify-review__warn {
   display: block;
   margin-top: 2px;
-  color: #7a2e0e;
+  color: light-dark(#7a2e0e, #fda484);
   font-size: 13.5px;
   font-weight: 600;
 }
@@ -596,7 +561,6 @@
   margin-top: 14px;
 }
 
-/* The scanned document: a click opens it full size, to read its small print. */
 .verify-review__document a {
   display: block;
   cursor: zoom-in;
@@ -606,7 +570,6 @@
   margin-top: 6px;
 }
 
-/* Side by side on a wide screen: the document and the selfie, then the details under them. */
 @media (min-width: 46em) {
   .verify-review {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -617,20 +580,19 @@
   }
 }
 
-/* The identity column of the customers table, and the badges of the verifications list. */
 .messages-badge--unverified,
 .messages-badge--none {
   color: var(--et-muted);
 }
 
 .messages-badge--verified {
-  background: #e7f6ec;
-  color: #11603a;
+  background: light-dark(#e7f6ec, #19261e);
+  color: light-dark(#11603a, #88d1a4);
 }
 
 .messages-badge--rejected {
-  background: #fef3f2;
-  color: #b42318;
+  background: light-dark(#fef3f2, #2a1d1c);
+  color: light-dark(#b42318, #ff9c8c);
 }
 
 .admin-dest__count {
@@ -638,7 +600,6 @@
   text-align: left;
 }
 
-/* The customers table has three buttons per row: they wrap instead of making the row wide. */
 .admin-app .admin-table__actions--wrap {
   white-space: normal;
 }
@@ -647,7 +608,6 @@
   margin: 3px 0 3px 6px;
 }
 
-/* Links that are easy to tap: at least 24px high, with the touch area around the text. */
 .auth-page a.admin-kpi__note {
   display: inline-flex;
   align-items: center;
@@ -659,13 +619,11 @@
   padding-block: 3px;
 }
 
-/* ---------- Database viewer ---------- */
-
 .db-code {
   padding: 2px 7px;
   border-radius: 6px;
   background: var(--et-ice);
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 600 14px/1.4 var(--admin-mono);
 }
 
@@ -685,7 +643,7 @@
 }
 
 .db-tables__list {
-  position: relative; /* js/admin-database.js measures the links from this box */
+  position: relative;
   display: flex;
   gap: 6px;
   margin: 0;
@@ -703,7 +661,7 @@
   padding: 0 12px;
   border: 1px solid var(--et-line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--et-surface);
   color: var(--et-ink);
   font: 500 14px/1.2 var(--admin-mono);
   white-space: nowrap;
@@ -711,11 +669,11 @@
 
 .auth-page a.db-tables__link:hover {
   border-color: var(--et-primary);
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
 }
 
 .auth-page a.db-tables__link[aria-current="true"] {
-  border-color: var(--et-navy);
+  border-color: var(--et-navy-line);
   background: var(--et-navy);
   color: #fff;
 }
@@ -743,7 +701,7 @@
 }
 
 .db-view__name {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 700 20px/1.25 var(--admin-mono);
   overflow-wrap: anywhere;
 }
@@ -786,7 +744,6 @@
   white-space: nowrap;
 }
 
-/* The column names stay in view while the rows scroll under them. */
 .db-grid thead th {
   position: sticky;
   top: 0;
@@ -800,12 +757,12 @@
 }
 
 .db-grid tbody tr:hover td {
-  background: #f8fbfd;
+  background: light-dark(#f8fbfd, #0a1119);
 }
 
 .db-grid__column {
   display: block;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-weight: 700;
 }
 
@@ -824,11 +781,10 @@
 
 .db-grid .db-grid__protected,
 .db-null {
-  color: #6b7890;
+  color: light-dark(#6b7890, #8d98aa);
   font-style: italic;
 }
 
-/* What kind of key a column is. The foreign key is a link to the table it points to. */
 .db-key,
 .auth-page a.db-key {
   display: inline-block;
@@ -836,28 +792,26 @@
   padding: 1px 7px;
   border: 1px solid var(--et-line);
   border-radius: 999px;
-  background: #fff;
+  background: var(--et-surface);
   color: var(--et-muted);
   font: 600 11.5px/1.5 var(--et-font);
 }
 
 .db-key--primary {
-  border-color: var(--et-navy);
+  border-color: var(--et-navy-line);
   background: var(--et-navy);
   color: #fff;
 }
 
 .auth-page a.db-key--link {
   border-color: var(--et-primary);
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
 }
 
 .auth-page a.db-key--link:hover {
   background: var(--et-ice);
-  color: var(--et-royal);
+  color: var(--et-royal-fg);
 }
-
-/* ---------- Wider screens ---------- */
 
 @media (min-width: 52em) {
   .admin-grid {
@@ -876,8 +830,6 @@
     overflow: visible;
   }
 }
-
-/* ---------- Phones and tablets: the side menu becomes a bar on top ---------- */
 
 @media (max-width: 60em) {
   .admin-shell {
@@ -905,7 +857,6 @@
     border: 0;
   }
 
-  /* The logo already leads to the website, so only "Log out" stays in the bar. */
   .admin-side__user,
   .auth-page a.admin-side__action {
     display: none;
@@ -948,10 +899,6 @@
   }
 }
 
-/* ---------- Phones: the admin tables show each row as a card ----------
-   A table of five or six columns doesn't fit 390px, so each row becomes a card, and each value
-   gets the name of its column (data-label, set by js/admin-nav.js). The database viewer keeps
-   its real table: there, the columns are the point. */
 @media (max-width: 40em) {
   .admin-app .admin-table-wrap:not(.db-grid-wrap) {
     overflow: visible;
@@ -979,11 +926,11 @@
     padding: 12px 14px;
     border: 1px solid var(--et-line);
     border-radius: 12px;
-    background: #fff;
+    background: var(--et-surface);
   }
 
   .admin-app .admin-table tbody tr:hover {
-    background: #fff;
+    background: var(--et-surface);
   }
 
   .admin-app .admin-table td,
@@ -1007,7 +954,6 @@
     text-align: left;
   }
 
-  /* The buttons: a row under the values, wrapping when they don't fit. */
   .admin-app .admin-table td.admin-table__actions {
     display: flex;
     flex-wrap: wrap;
@@ -1029,8 +975,6 @@
   }
 }
 
-/* Phones: inside a card, the short values sit two by two; the first column (the name) and the
-   buttons take the whole width. */
 @media (max-width: 40em) {
   .admin-app .admin-table tr {
     display: grid;
@@ -1043,10 +987,6 @@
     grid-column: 1 / -1;
   }
 }
-
-/* ---------- One message (admin.html, js/admin-messages.js) ----------
-   Like an email client: the sender at the top, the conversation in the middle (the customer on
-   the left, the team on the right), the reply box at the bottom. Only the middle scrolls. */
 
 .admin-dialog.msg-dialog {
   width: min(760px, calc(100% - 24px));
@@ -1094,7 +1034,7 @@
 
 .msg__title {
   margin: 0;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 700 21px/1.25 var(--et-display);
   overflow-wrap: anywhere;
 }
@@ -1112,7 +1052,7 @@
 }
 
 .auth-page a.msg__email {
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -1137,7 +1077,7 @@
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--et-ice);
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-size: 13px;
   font-weight: 600;
 }
@@ -1165,7 +1105,7 @@
 
 .msg__close:hover {
   background: var(--auth-surface);
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
 }
 
 .msg__close svg {
@@ -1177,7 +1117,6 @@
   stroke-linecap: round;
 }
 
-/* The conversation: the only part that scrolls. */
 .msg__body {
   flex: 1;
   min-height: 120px;
@@ -1200,15 +1139,14 @@
   max-width: 88%;
   padding: 12px 16px;
   border-radius: 4px 16px 16px 16px;
-  background: #fff;
+  background: var(--et-surface);
   box-shadow: 0 1px 2px rgba(0, 27, 72, .08);
 }
 
-/* The team's replies, on the right. */
 .msg__bubble--out {
   justify-self: end;
   border-radius: 16px 4px 16px 16px;
-  background: #e3f1f8;
+  background: light-dark(#e3f1f8, #1a262b);
 }
 
 .msg__by {
@@ -1218,7 +1156,6 @@
   font-weight: 600;
 }
 
-/* The text keeps the line breaks the person typed. */
 .msg__text {
   margin: 0;
   color: var(--et-ink);
@@ -1228,13 +1165,12 @@
   overflow-wrap: anywhere;
 }
 
-/* The reply box. */
 .msg__composer {
   display: grid;
   gap: 8px;
   padding: 16px 24px 18px;
   border-top: 1px solid var(--et-line);
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .msg__warning {
@@ -1242,8 +1178,8 @@
   padding: 10px 12px;
   border-left: 4px solid #b54708;
   border-radius: 8px;
-  background: #fff4e5;
-  color: #7a2e0e;
+  background: light-dark(#fff4e5, #281f13);
+  color: light-dark(#7a2e0e, #fda484);
   font-size: 14px;
   line-height: 1.45;
 }
@@ -1264,9 +1200,9 @@
   min-height: 96px;
   max-height: 260px;
   padding: 12px 14px;
-  border: 1px solid #b9c7d6;
+  border: 1px solid light-dark(#b9c7d6, #384450);
   border-radius: 12px;
-  background: #fff;
+  background: var(--et-surface);
   color: var(--et-ink);
   font: 15.5px/1.5 var(--et-font);
   resize: vertical;
@@ -1293,7 +1229,6 @@
   font-size: 13.5px;
 }
 
-/* The buttons: the quiet ones on the left, sending on the right. */
 .msg__bar {
   display: flex;
   flex-wrap: wrap;
@@ -1317,7 +1252,7 @@
   border: 1px solid transparent;
   border-radius: 10px;
   background: none;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 600 14.5px/1 var(--et-font);
   cursor: pointer;
 }
@@ -1328,12 +1263,12 @@
 }
 
 .msg__action--danger {
-  color: #b42318;
+  color: light-dark(#b42318, #ff9c8c);
 }
 
 .msg__action--danger:hover {
-  border-color: #f2c9c4;
-  background: #fef3f2;
+  border-color: light-dark(#f2c9c4, #503532);
+  background: light-dark(#fef3f2, #2a1d1c);
 }
 
 .msg__count {
@@ -1343,7 +1278,7 @@
 }
 
 .msg__count.is-near {
-  color: #b54708;
+  color: light-dark(#b54708, #ffa178);
   font-weight: 600;
 }
 
@@ -1379,7 +1314,6 @@
   }
 }
 
-/* ---------- Discounts ---------- */
 .discount-row__who {
   display: block;
   font-weight: 600;
@@ -1387,7 +1321,7 @@
 
 .discount-row__note {
   display: block;
-  color: #5b6b80;
+  color: light-dark(#5b6b80, #93a1b2);
   font-size: 13px;
 }
 
@@ -1416,7 +1350,7 @@
   max-height: 260px;
   overflow-y: auto;
   padding: 8px;
-  border: 1px solid #d5dee8;
+  border: 1px solid light-dark(#d5dee8, #333a42);
   border-radius: 10px;
 }
 
@@ -1430,7 +1364,7 @@
 }
 
 .discount-exclude__item:hover {
-  background: #f1f6fa;
+  background: light-dark(#f1f6fa, #1b212a);
 }
 
 .discount-exclude__item input {
@@ -1460,6 +1394,80 @@
 }
 
 .auth-form__optional {
-  color: #5b6b80;
+  color: light-dark(#5b6b80, #93a1b2);
   font-weight: 400;
+}
+
+.biz-list { display: grid; gap: 14px; }
+
+.biz-card {
+  padding: 16px;
+  border: 1px solid var(--et-line);
+  border-radius: var(--et-radius);
+  background: var(--et-surface);
+}
+
+.biz-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.biz-card__title { margin: 0; color: var(--et-navy-fg); font-size: 17px; }
+.biz-card__sub { margin: 12px 0 4px; color: var(--et-navy-fg); font-size: 14px; }
+
+.biz-card__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px 16px;
+  margin: 0 0 10px;
+}
+
+.biz-card__facts dt { color: var(--et-muted); font-size: 12px; }
+.biz-card__facts dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.biz-card__facts a { color: var(--et-primary-fg); font-weight: 600; }
+.biz-card__text { margin: 0 0 8px; font-size: 14px; line-height: 1.5; white-space: pre-line; }
+.biz-card__text--muted { color: var(--et-muted); }
+.biz-card__more { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--et-line); }
+.biz-card__list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+
+.verify-checks__box { margin: 8px 0 12px; }
+.verify-checks { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 6px; }
+
+.verify-checks__item {
+  padding: 8px 10px;
+  border-left: 4px solid light-dark(#c9d2dc, #373f47);
+  border-radius: 6px;
+  background: light-dark(#f7f9fb, #0a1119);
+  font-size: 13.5px;
+}
+
+.verify-checks__item--fail { border-color: #c0392b; background: light-dark(#fff6f5, #192029); }
+.verify-checks__item--warn,
+.verify-checks__item--not_evaluated { border-color: #e0a040; background: light-dark(#fffaf0, #231e14); }
+.verify-checks__item--info { border-color: var(--et-primary); background: light-dark(#f2f9fd, #1a2029); }
+.verify-checks__table td { font-size: 13px; vertical-align: top; }
+
+.verify-result {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.verify-result--pass { background: light-dark(#e7f6ec, #19261e); color: light-dark(#11603a, #88d1a4); }
+.verify-result--fail { background: light-dark(#fdecea, #2c1f1e); color: light-dark(#8c1d13, #ff9c8c); }
+.verify-result--warn,
+.verify-result--not_evaluated { background: light-dark(#fff3e0, #291f0f); color: light-dark(#8a4b00, #f3ac71); }
+.verify-result--info { background: light-dark(#e8f4fa, #18242a); color: light-dark(#02457A, #87c3ff); }
+
+.admin-kpi__note [data-stat] { padding-inline: .28em; }
+.admin-kpi__note [data-stat]:first-child { padding-left: 0; }
+
+.admin-kpi__value[data-stat-money] {
+  font-size: clamp(22px, 2.2vw, 30px);
+  overflow-wrap: anywhere;
 }

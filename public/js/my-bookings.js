@@ -1,8 +1,3 @@
-// "My account" page: the user's credit, their bookings, their tickets and the credit history.
-// GET /api/credit/mine gives the credit and its changes, GET /api/bookings/mine the bookings and
-// GET /api/tickets/mine the tickets. POST /api/bookings/:id/cancel and POST
-// /api/tickets/:id/cancel cancel one (its price goes back to the credit).
-// Everything is shown with textContent, so a name or a note can never run as HTML.
 (function () {
   'use strict';
 
@@ -16,9 +11,12 @@
   const creditWrap = historyPanel.querySelector('[data-credit-wrap]');
   const creditEmpty = historyPanel.querySelector('[data-credit-empty]');
 
-  const STATUSES = { pending: 'Waiting for confirmation', confirmed: 'Confirmed', cancelled: 'Cancelled' };
+  const STATUSES = {
+    pending: 'Awaiting confirmation', confirmed: 'Confirmed', rejected: 'Not confirmed', cancelled: 'Cancelled',
+    completed: 'Completed', refunded: 'Refunded'
+  };
+  const reserved = document.querySelector('[data-credit-reserved]');
   const TRANSPORTS = { flight: 'Flight', bus: 'Bus', train: 'Train' };
-  // "premium" means something else on a plane and on a bus, so the names depend on the transport.
   const CLASSES = {
     flight: { economy: 'Economy', premium: 'Premium Economy', business: 'Business', first: 'First' },
     bus: { standard: 'Standard seating', premium: 'Premium seating' },
@@ -32,13 +30,11 @@
     return el;
   }
 
-  // "$560" for a whole amount, "$1,000.50" with cents.
   function money(amount) {
     const digits = Number.isInteger(amount) ? 0 : 2;
     return '$' + amount.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
 
-  // A booking's or a ticket's dates are plain days ("2027-01-18"), so they are read as local days.
   function showDay(iso) {
     return new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
@@ -68,20 +64,94 @@
     }
   }
 
-  // What was paid, and where the money is now.
   function totalLine(item) {
-    if (item.total === null) return 'Not paid with credit';
-    if (!item.paidWithCredit) return money(item.total);
-    return money(item.total) + (item.status === 'cancelled' ? ', given back to your credit' : ', paid with your credit');
+    if (item.total === null) return 'Not paid with your wallet';
+    return money(item.total) + (item.paymentLabel ? ' · ' + item.paymentLabel : '');
   }
 
-  // ---------- Credit ----------
+  function extras(item) {
+    const box = element('p', 'booking-item__text booking-item__meta');
+    if (item.reference) box.append(element('span', '', 'Ref. ' + item.reference));
+    if (item.invoice) {
+      const link = document.createElement('a');
+      link.href = '/api/invoices/' + item.invoice.id + '/pdf';
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.className = 'booking-item__link';
+      link.textContent = 'Invoice ' + item.invoice.number + ' (PDF)';
+      box.append(link);
+    }
+    if (item.status === 'pending' && item.expiresAt) {
+      box.append(element('span', '', 'Confirmation expected by ' + showDateTime(item.expiresAt)));
+    }
+    if (item.decisionNote && ['rejected', 'cancelled', 'refunded'].indexOf(item.status) !== -1) {
+      box.append(element('span', '', 'Note: ' + item.decisionNote));
+    }
+    return box;
+  }
+
+  function reviewForm(booking, reload) {
+    const form = document.createElement('form');
+    form.className = 'review-form';
+    form.noValidate = true;
+    const legend = element('p', 'review-form__title', 'How was your stay?');
+    const stars = element('div', 'review-form__stars');
+    stars.setAttribute('role', 'radiogroup');
+    stars.setAttribute('aria-label', 'Rating from 1 to 5 stars');
+    for (let i = 5; i >= 1; i--) {
+      const id = 'rate-' + booking.id + '-' + i;
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'rating';
+      input.value = String(i);
+      input.id = id;
+      const label = document.createElement('label');
+      label.htmlFor = id;
+      label.textContent = '★';
+      label.title = i + (i === 1 ? ' star' : ' stars');
+      label.setAttribute('aria-label', label.title);
+      stars.append(input, label);
+    }
+    const comment = document.createElement('textarea');
+    comment.name = 'comment';
+    comment.maxLength = 1000;
+    comment.rows = 2;
+    comment.className = 'auth-form__input';
+    comment.placeholder = 'Tell other travelers about your stay (optional)';
+    comment.setAttribute('aria-label', 'Your review');
+    const send = element('button', 'et-btn et-btn--primary admin-btn', 'Send my review');
+    send.type = 'submit';
+    const note = element('p', 'auth-form__error');
+    note.hidden = true;
+    form.append(legend, stars, comment, send, note);
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      const rating = form.querySelector('input[name="rating"]:checked');
+      if (!rating) {
+        note.textContent = 'Choose from 1 to 5 stars.';
+        note.hidden = false;
+        return;
+      }
+      send.disabled = true;
+      const answer = await call('/api/bookings/' + booking.id + '/review', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating: Number(rating.value), comment: comment.value })
+      });
+      send.disabled = false;
+      if (answer && answer.response.ok) {
+        reload();
+        return;
+      }
+      note.textContent = (answer && answer.result.error) || 'Your review could not be sent.';
+      note.hidden = false;
+    });
+    return form;
+  }
 
   function routeOf(ticket) {
     return TRANSPORTS[ticket.type] + ', ' + ticket.origin + ' to ' + ticket.destination;
   }
 
-  // What a line of the history says, in the customer's words.
   function describe(change) {
     if (change.type === 'booking') return 'Booking: ' + (change.stay || 'a stay');
     if (change.type === 'ticket') return 'Ticket: ' + (change.ticket ? routeOf(change.ticket) : 'a ticket');
@@ -89,7 +159,7 @@
       if (change.ticket) return 'Refund: ' + routeOf(change.ticket);
       return 'Refund: ' + (change.stay || 'a cancelled booking');
     }
-    const what = change.type === 'top_up' ? 'Credit added by EasyTrip' : 'Credit removed by EasyTrip';
+    const what = change.type === 'top_up' ? 'Deposit to your wallet' : 'Adjustment by EasyTrip';
     return change.note ? what + ' (' + change.note + ')' : what;
   }
 
@@ -98,13 +168,15 @@
     const adding = change.amount > 0;
     tr.append(
       element('td', '', showDateTime(change.createdAt)),
-      element('td', '', describe(change)),
-      // The sign is written out, so the meaning never depends on the colour.
+      (function () {
+        const cell = element('td', '', describe(change));
+        if (change.reference) cell.append(element('span', 'admin-table__sub', 'Ref. ' + change.reference));
+        return cell;
+      })(),
       element('td', 'credit-amount credit-amount--' + (adding ? 'in' : 'out'),
         (adding ? '+' : '−') + money(Math.abs(change.amount))),
       element('td', 'credit-amount', money(change.balanceAfter))
     );
-    // On a phone the table becomes stacked rows; these labels name the two amounts there.
     tr.children[2].dataset.label = 'Amount';
     tr.children[3].dataset.label = 'Credit after';
     return tr;
@@ -112,17 +184,19 @@
 
   async function loadCredit() {
     const answer = await call('/api/credit/mine');
-    if (!answer || !answer.response.ok) return; // The lists below say when the server is unreachable.
-    balance.textContent = money(answer.result.credit);
+    if (!answer || !answer.response.ok) return;
+    balance.textContent = money(answer.result.available !== undefined ? answer.result.available : answer.result.credit);
+    if (reserved) {
+      reserved.textContent = answer.result.reserved > 0
+        ? money(answer.result.reserved) + ' is reserved by booking requests waiting for confirmation.'
+        : '';
+      reserved.hidden = !(answer.result.reserved > 0);
+    }
     creditRows.replaceChildren(...answer.result.history.map(historyRow));
     creditWrap.hidden = answer.result.history.length === 0;
     creditEmpty.hidden = answer.result.history.length !== 0;
   }
 
-  // ---------- One list: the bookings, or the tickets ----------
-
-  // The two lists work the same way. Each one says where its items come from, how one item
-  // is drawn, and the words of its messages.
   function makeList(panel, config) {
     const list = panel.querySelector('[data-list]');
     const status = panel.querySelector('[data-list-status]');
@@ -153,8 +227,7 @@
       }
       const items = answer.result[config.key];
       list.replaceChildren(...items.map(function (item) {
-        // One that has started, or a cancelled one, can't be cancelled here.
-        const canCancel = item.status !== 'cancelled' && config.startOf(item) > todayIso();
+        const canCancel = (item.status === 'pending' || item.status === 'confirmed') && config.startOf(item) > todayIso();
         return config.draw(item, canCancel ? cancelButton(item) : null);
       }));
       if (items.length === 0) showStatus(config.empty);
@@ -162,7 +235,7 @@
     }
 
     async function cancel(item, button) {
-      const refund = item.paidWithCredit ? ' ' + money(item.paidWithCredit) + ' goes back to your credit.' : '';
+      const refund = item.paidWithCredit ? ' ' + money(item.paidWithCredit) + ' goes back to your wallet.' : '';
       if (!window.confirm('Cancel your ' + config.noun + ' (' + config.nameOf(item) + ')?' + refund)) return;
 
       button.disabled = true;
@@ -173,7 +246,6 @@
         status.focus();
         return;
       }
-      // The list is drawn again either way: after an error it shows what the server has.
       await Promise.all([load(), loadCredit()]);
       showStatus(answer.response.ok ? answer.result.message : (answer.result.error || 'It could not be cancelled.'),
         answer.response.ok ? 'success' : 'error');
@@ -187,8 +259,6 @@
     return element('span', 'messages-badge messages-badge--' + item.status, STATUSES[item.status]);
   }
 
-  // ---------- Bookings ----------
-
   const bookings = makeList(bookingsPanel, {
     key: 'bookings',
     noun: 'booking',
@@ -196,7 +266,7 @@
     cancelUrl: function (booking) { return '/api/bookings/' + booking.id + '/cancel'; },
     nameOf: function (booking) { return booking.stay.name; },
     startOf: function (booking) { return booking.startDate; },
-    empty: 'You have no bookings yet. Open a hotel or a chalet and choose "Book with my credit".',
+    empty: 'You have no bookings yet. Open a hotel or a chalet and send a booking request.',
     draw: function (booking, button) {
       const item = element('li', 'messages-item booking-item');
 
@@ -217,16 +287,17 @@
         element('p', 'booking-item__text',
           showDay(booking.startDate) + ' to ' + showDay(booking.endDate) + ' · ' +
           count(booking.nights, 'night', 'nights') + ' · ' + count(booking.travelers, 'traveler', 'travelers')),
-        element('p', 'booking-item__total', totalLine(booking))
+        element('p', 'booking-item__total', totalLine(booking)),
+        extras(booking)
       );
+      if (booking.canReview) body.append(reviewForm(booking, bookings.load));
+      if (booking.review) body.append(element('p', 'booking-item__text', 'Your rating: ' + '★'.repeat(booking.review.rating)));
       if (button) body.append(button);
 
       item.append(img, body);
       return item;
     }
   });
-
-  // ---------- Tickets ----------
 
   const tickets = makeList(ticketsPanel, {
     key: 'tickets',
@@ -240,7 +311,6 @@
       const item = element('li', 'messages-item');
       const head = element('div', 'messages-item__head');
 
-      // "Beirut → Paris". Screen readers hear "Beirut to Paris".
       const route = element('span', 'messages-item__topic');
       const arrow = element('span', '', ticket.tripType === 'round' ? ' ⇄ ' : ' → ');
       arrow.setAttribute('aria-hidden', 'true');
@@ -255,14 +325,14 @@
             : 'One way · ' + showDay(ticket.departDate)),
         element('p', 'booking-item__text',
           count(ticket.travelers, 'traveler', 'travelers') + ' · ' + CLASSES[ticket.type][ticket.seatClass]),
-        element('p', 'booking-item__total', totalLine(ticket))
+        element('p', 'booking-item__total', totalLine(ticket)),
+        extras(ticket)
       );
       if (button) item.append(button);
       return item;
     }
   });
 
-  // Start once account.js has checked with the server who is logged in.
   document.addEventListener('easytrip:account-ready', function () {
     bookings.load();
     tickets.load();

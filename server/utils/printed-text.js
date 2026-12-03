@@ -1,31 +1,12 @@
-// The printed text of a document photo: the words a person reads on it (not the machine-readable
-// code). It is used in two ways:
-// - to check the names read from the code (see document-reader.js);
-// - for a document without a code (most driving licences): the user types the details, and the
-//   server checks which of them appear in the text read on the photo.
-//
-// To compare them, the photo's text and the typed details are turned into "tokens" with the same
-// rules: words (English or Arabic) written one way, numbers without spaces, and dates as YYYY-MM-DD.
-// These functions only work on text, so the tests can run them without OCR.
+const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
 
-const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩"; // Arabic-Indic digits
-const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹"; // Extended Arabic-Indic digits (Persian, Urdu)
-
-// "١٩٩٥" -> "1995"
 export function westernDigits(text) {
   return String(text)
     .replace(/[٠-٩]/g, (digit) => String(ARABIC_DIGITS.indexOf(digit)))
     .replace(/[۰-۹]/g, (digit) => String(PERSIAN_DIGITS.indexOf(digit)));
 }
 
-// One way to write each word, so the same word always compares equal:
-// - capitals without accents: "Hélène" -> "HELENE";
-// - Arabic without vowel marks (harakat), hamza or madda, and without the stretching line (tatweel):
-//   "أ", "إ", "آ" -> "ا"; and "ى" -> "ي", which are often written one for the other;
-// - Arabic without "ة" or "ه" at the end of a word: the OCR often reads a final "ة" as "ه", as "3",
-//   or not at all, so "وردة", "ورده" and "ورد" all compare equal;
-// - Western digits, and no hidden right-to-left marks (the OCR adds them around Arabic words).
-// NFD splits a letter from its marks ("أ" = "ا" + hamza), and \p{M} removes the marks.
 export function plain(text) {
   return westernDigits(String(text).normalize("NFD"))
     .replace(/[\p{M}\p{Cf}ـ]/gu, "")
@@ -35,20 +16,14 @@ export function plain(text) {
     .toUpperCase();
 }
 
-// The words of a text: letters (of any script) and digits only.
-// "DL 4829-1736." -> ["DL", "4829", "1736"]; "وردة تجربة" -> ["ورده", "تجربه"]
 export function wordsOf(text) {
   return plain(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
 
-// A line of the machine-readable code, read as ordinary text: it has "<" signs (sometimes read as
-// "«"), or a long run of letters and digits without spaces. It is not printed text for a person,
-// so it is left out: otherwise the names read from the code would be "checked" against themselves.
 export function isCodeLine(line) {
   return /[<«]/.test(line) || /[A-Z0-9]{25,}/.test(plain(line));
 }
 
-// The lines a person reads (code lines left out), each as its words with single spaces.
 export function printedLines(text) {
   return String(text)
     .split("\n")
@@ -57,16 +32,11 @@ export function printedLines(text) {
     .filter(Boolean);
 }
 
-// ---------- Dates ----------
-
-// Month names in English and French, by their first 3 or 4 letters (JUIN and JUIL need 4).
 const LATIN_MONTHS = {
   JAN: 1, FEB: 2, FEV: 2, MAR: 3, APR: 4, AVR: 4, MAY: 5, MAI: 5, JUN: 6, JUIN: 6,
   JUL: 7, JUIL: 7, AUG: 8, AOU: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12,
 };
 
-// Month names in Arabic: the names used in Lebanon, Syria, Jordan and Iraq, then the ones used in
-// Egypt and the Gulf. They are written here normally and turned into their plain() form.
 const ARABIC_MONTHS = Object.fromEntries(
   [
     ["كانون الثاني", 1], ["شباط", 2], ["آذار", 3], ["نيسان", 4], ["أيار", 5], ["حزيران", 6],
@@ -77,13 +47,11 @@ const ARABIC_MONTHS = Object.fromEntries(
   ].map(([name, month]) => [plain(name), month])
 );
 
-// The month of a written name ("APRIL", "AVRIL", "نيسان", "تشرين الأول"), or 0.
 function monthNumber(name) {
   return ARABIC_MONTHS[name] || ARABIC_MONTHS[name.split(" ")[0]] || LATIN_MONTHS[name.slice(0, 4)] ||
     LATIN_MONTHS[name.slice(0, 3)] || 0;
 }
 
-// "YYYY-MM-DD" for a real date, or "" ("1995-02-30" doesn't exist).
 function isoDate(year, month, day) {
   const date = new Date(Date.UTC(year, month - 1, day));
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== Number(day)) {
@@ -92,14 +60,10 @@ function isoDate(year, month, day) {
   return date.toISOString().slice(0, 10);
 }
 
-// A 2-digit year can be 19xx or 20xx, so both are kept.
 function fullYears(year) {
   return year.length === 4 ? [Number(year)] : [1900 + Number(year), 2000 + Number(year)];
 }
 
-// The dates written in one line, as YYYY-MM-DD. Documents write dates in many ways, so every
-// possible reading is kept: 12.04.1995 (day first), 04/12/1995 (month first, as in the US),
-// 1995/04/12, 12 APR 95, 12 AVRIL 1995, 12 نيسان 1995, and the same with Arabic-Indic digits.
 export function datesIn(line) {
   const text = plain(line);
   const found = new Set();
@@ -110,14 +74,13 @@ export function datesIn(line) {
 
   for (const [, a, b, year] of text.matchAll(/(?<!\d)(\d{1,2})[./ -](\d{1,2})[./ -](\d{4}|\d{2})(?!\d)/g)) {
     for (const y of fullYears(year)) {
-      add(y, b, a); // day first
-      add(y, a, b); // month first
+      add(y, b, a);
+      add(y, a, b);
     }
   }
   for (const [, year, month, day] of text.matchAll(/(?<!\d)(\d{4})[./-](\d{1,2})[./-](\d{1,2})(?!\d)/g)) {
     add(Number(year), month, day);
   }
-  // A month name of one or two words ("تشرين الأول") between the day and the year.
   const withName = /(?<!\d)(\d{1,2})[ .-]*(\p{L}{2,9}(?: \p{L}{2,9})?)[ .-]*(\d{4}|\d{2})(?!\d)/gu;
   for (const [, day, name, year] of text.matchAll(withName)) {
     const month = monthNumber(name);
@@ -126,10 +89,6 @@ export function datesIn(line) {
   return [...found];
 }
 
-// ---------- Is it a document? ----------
-
-// Words that identity documents print as labels, in English, French and Arabic. A photo with
-// none of them and no date is not a document: the OCR also "reads" a few words in any photo.
 const LABELS = new Set(
   [
     "SURNAME", "NAME", "NAMES", "GIVEN", "BIRTH", "DATE", "EXPIRY", "EXPIRES", "VALID", "ISSUED",
@@ -141,8 +100,6 @@ const LABELS = new Set(
   ].map(plain)
 );
 
-// How many different label words a text has. Arabic writes "the" ("ال") as part of the word, so
-// "الاسم" also counts as "اسم".
 export function labelCount(text) {
   const found = new Set();
   for (const word of wordsOf(text)) {
@@ -153,13 +110,6 @@ export function labelCount(text) {
   return found.size;
 }
 
-// ---------- Tokens ----------
-
-// Everything on the photo that a typed detail could match:
-// - each word ("TESTER", "1995"),
-// - up to 4 words of a line written together, because a number printed as "DL 4829 1736" is
-//   typed as "DL48291736" (20 characters at most, the longest document number),
-// - each date, as "D" + YYYY-MM-DD (the "-" means it can never be the same as a word).
 export function textTokens(text) {
   const tokens = new Set();
   for (const line of String(text).split("\n")) {
@@ -178,36 +128,54 @@ export function textTokens(text) {
   return [...tokens];
 }
 
-// ---------- Filling in the form from the printed text ----------
-
-// The label words of each detail, in their plain() form. An Arabic label is also found with "ال"
-// ("the") in front ("الشهرة" = "شهرة"). "SUMAME" is how the OCR often reads "Surname".
 const LABEL_WORDS = Object.fromEntries(
   Object.entries({
     surname: ["SURNAME", "SURNAMES", "SUMAME", "FAMILY", "LAST", "NOM", "شهرة", "لقب", "عائلة", "كنية"],
     givenNames: ["GIVEN", "FIRST", "FORENAME", "FORENAMES", "PRENOM", "PRENOMS", "اسم"],
     name: ["NAME", "NAMES"],
     birth: ["BIRTH", "NAISSANCE", "ولادة", "ميلاد"],
-    expiry: ["EXPIRY", "EXPIRES", "EXPIRATION", "VALID", "UNTIL", "VALABLE", "صالحة", "لغاية", "انتهاء"],
+    expiry: ["EXPIRY", "EXPIRES", "EXPIRATION", "VALID", "UNTIL", "VALABLE", "صالحة", "لغاية", "انتهاء", "صلاحية", "ينتهي"],
     issued: ["ISSUED", "ISSUE", "DELIVRE", "DELIVRANCE", "اصدار", "إصدار", "منح"],
     number: ["NO", "NUMBER", "NUM", "NR", "N", "رقم"],
     nationality: ["NATIONALITY", "NATIONALITE", "جنسية"],
-    // Another person's name ("father's name", "اسم الأب") or the place of birth: never the holder's name.
-    other: ["FATHER", "MOTHER", "FATHERS", "MOTHERS", "PLACE", "LIEU", "اب", "أب", "ام", "أم", "والد", "والدة", "محل", "مكان"],
+    other: ["FATHER", "MOTHER", "FATHERS", "MOTHERS", "PLACE", "LIEU", "اب", "أب", "ام", "أم", "والد", "والدة", "محل", "مكان",
+      "SEX", "GENDER", "وضع", "جنس", "سجل", "محافظة", "قضاء", "بلدة", "محلة", "طائفة", "مذهب"],
   }).map(([kind, words]) => [kind, new Set(words.map(plain))])
 );
-// Small words around the labels, never part of a name.
 const FILLER_WORDS = new Set(["OF", "DATE", "THE", "DE", "DU", "CARD", "تاريخ", "حتى"].map(plain));
 
-// The label kinds of one word ("الشهرة" -> ["surname"]).
-function labelKinds(word) {
+const ARABIC_LETTERS = /[؀-ۿ]/;
+
+const ARABIC_STEMS = Object.fromEntries(Object.entries(LABEL_WORDS).map(([kind, words]) =>
+  [kind, [...words].filter((word) => ARABIC_LETTERS.test(word) && word.length >= 3)]));
+
+export function labelKinds(word) {
   const options = [word];
   if (word.startsWith("ال") && word.length > 3) options.push(word.slice(2));
-  return Object.keys(LABEL_WORDS).filter((kind) => options.some((option) => LABEL_WORDS[kind].has(option)));
+  if (word.startsWith("ل") && word.length > 3 && ARABIC_LETTERS.test(word)) options.push(word.slice(1));
+  const kinds = Object.keys(LABEL_WORDS).filter((kind) => options.some((option) => LABEL_WORDS[kind].has(option)));
+  if (kinds.length === 0 && /^[A-Z]{5,}$/.test(word)) {
+    for (const [kind, words] of Object.entries(LABEL_WORDS)) {
+      for (const label of words) {
+        if (!/^[A-Z]{5,}$/.test(label)) continue;
+        const allowed = label.length >= 7 ? 2 : 1;
+        if (Math.abs(label.length - word.length) <= allowed && distance(word, label) <= allowed) {
+          kinds.push(kind);
+          break;
+        }
+      }
+    }
+    return kinds;
+  }
+  if (kinds.length > 0 || !ARABIC_LETTERS.test(word) || word.length < 5) return kinds;
+  for (const [kind, stems] of Object.entries(ARABIC_STEMS)) {
+    const hit = stems.some((stem) => word.startsWith(stem) || word.startsWith("ال" + stem) ||
+      (stem.length >= 4 && word.includes(stem)));
+    if (hit) kinds.push(kind);
+  }
+  return kinds;
 }
 
-// A line as its words, each with its written form (kept for the names, as printed) and its plain
-// form (to compare), and the label kinds found in the line.
 function lineInfo(line) {
   const words = String(line).replace(/\p{Cf}/gu, "").split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean)
     .map((raw) => ({ raw, plain: plain(raw) })).filter((word) => word.plain);
@@ -215,19 +183,15 @@ function lineInfo(line) {
   return { text: line, words, kinds: new Set(words.flatMap((word) => word.kinds)) };
 }
 
-// The name in a line: its words that are not labels, letters only. A bilingual line
-// ("TESTER / تجربة Surname / الشهرة") gives the name in English letters.
 function nameIn(info) {
   const words = info.words
     .filter((word) => word.kinds.length === 0 && !FILLER_WORDS.has(word.plain) && /^\p{L}[\p{L}\p{M}]+$/u.test(word.raw))
     .map((word) => word.raw);
   const latin = words.filter((word) => /^[A-Za-zÀ-ÿ'-]+$/.test(word));
   const chosen = latin.length > 0 ? latin : words;
-  return chosen.join(" ").slice(0, 50);
+  return [...new Set(chosen)].join(" ").slice(0, 50);
 }
 
-// The document number in a line: the longest run of words made of A-Z and 0-9 with a digit in it,
-// written together ("DL 4829 1736" -> "DL48291736"). Labels are left out first.
 function numberIn(info) {
   let best = "";
   let run = [];
@@ -237,7 +201,6 @@ function numberIn(info) {
     run = [];
   };
   for (const word of info.words) {
-    // Letters alone only in a short prefix ("DL"), so a word like "LICENCE" never joins the number.
     const fits = /^[A-Z0-9]+$/.test(word.plain) && (/\d/.test(word.plain) || word.plain.length <= 3);
     if (word.kinds.length === 0 && fits) run.push(word.plain);
     else close();
@@ -246,8 +209,6 @@ function numberIn(info) {
   return best;
 }
 
-// Countries found by name in the text, with their 3-letter code. Arabic names are found inside a
-// word too ("اللبنانية" has "لبنان").
 const COUNTRY_NAMES = [
   ["LBN", ["LEBANON", "LEBANESE", "LIBAN", "LIBANAISE"], ["لبنان"]],
   ["SYR", ["SYRIA", "SYRIAN"], ["سوري"]],
@@ -257,29 +218,103 @@ const COUNTRY_NAMES = [
   ["SAU", ["SAUDI"], ["سعودي"]],
   ["ARE", ["EMIRATES"], ["امارات"]],
   ["PSE", ["PALESTINE", "PALESTINIAN"], ["فلسطين"]],
+  ["KWT", ["KUWAIT", "KUWAITI"], ["كويت"]],
+  ["QAT", ["QATAR", "QATARI"], ["قطر"]],
+  ["BHR", ["BAHRAIN", "BAHRAINI"], ["بحرين"]],
+  ["OMN", ["OMAN", "OMANI"], ["عمان"]],
+  ["YEM", ["YEMEN", "YEMENI"], ["يمن"]],
+  ["LBY", ["LIBYA", "LIBYAN"], ["ليبي"]],
+  ["TUN", ["TUNISIA", "TUNISIAN", "TUNISIE"], ["تونس"]],
+  ["DZA", ["ALGERIA", "ALGERIAN", "ALGERIE"], ["جزائر"]],
+  ["MAR", ["MOROCCO", "MOROCCAN", "MAROC"], ["مغرب"]],
+  ["SDN", ["SUDAN", "SUDANESE"], ["سودان"]],
+  ["TUR", ["TURKEY", "TURKIYE", "TURKISH"], []],
+  ["CYP", ["CYPRUS", "CYPRIOT"], []],
+  ["GBR", ["KINGDOM"], []],
+  ["USA", ["AMERICA"], []],
+  ["CAN", ["CANADA", "CANADIAN"], []],
+  ["DEU", ["GERMANY", "DEUTSCHLAND"], []],
   ["FRA", ["FRANCE", "FRANCAISE"], []],
 ];
 
-function countryIn(text) {
+function distance(a, b) {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let previous = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const current = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
+      previous = current;
+    }
+  }
+  return row[b.length];
+}
+
+const ARABIC_ADJECTIVES = [["LBN", "اللبنانية"], ["SYR", "السورية"], ["JOR", "الاردنية"], ["IRQ", "العراقية"], ["EGY", "المصرية"]]
+  .map(([code, word]) => [code, plain(word)]);
+
+export function countryIn(text) {
   const words = new Set(wordsOf(text));
   const joined = wordsOf(text).join(" ");
   for (const [code, latin, arabic] of COUNTRY_NAMES) {
     if (latin.some((name) => words.has(name)) || arabic.some((name) => joined.includes(plain(name)))) return code;
   }
+  for (const word of words) {
+    if (word.length < 6) continue;
+    const hit = ARABIC_ADJECTIVES.find(([, adjective]) => distance(word, adjective) <= 1);
+    if (hit) return hit[0];
+  }
   return "";
 }
 
-// The details a person would read on a document without a code, guessed from its printed text by
-// their labels ("Surname", "الشهرة", "Date of birth", "Card no."...). A detail that isn't found is
-// "": the user types it. The user checks every detail before saving, and the server then checks
-// which of them are on the photo, as for typed details.
+const FRONT_LABELS = ["شهرة", "اسم", "لاسم", "ولادة", "SURNAME", "GIVEN", "BIRTH", "NAME"].map(plain);
+const BACK_LABELS = ["جنس", "وضع", "عائلي", "سجل", "محافظة", "قضاء", "اصدار", "SEX", "ISSUE", "ISSUED", "REGISTRY", "MARITAL"].map(plain);
+
+export function sideScores(text) {
+  const front = new Set();
+  const back = new Set();
+  for (const word of wordsOf(text)) {
+    const options = [word, word.startsWith("ال") && word.length > 3 ? word.slice(2) : word];
+    for (const label of FRONT_LABELS) if (options.some((o) => o === label || (label.length >= 4 && o.includes(label)))) front.add(label);
+    for (const label of BACK_LABELS) if (options.some((o) => o === label || (label.length >= 4 && o.includes(label)))) back.add(label);
+  }
+  return { front: front.size, back: back.size };
+}
+
+const EXTRA_LABELS = {
+  fatherName: ["اسم الاب", "اسم الأب"],
+  motherName: ["اسم الام وشهرتها", "اسم الأم وشهرتها", "اسم الام", "اسم الأم"],
+  placeOfBirth: ["محل الولادة", "مكان الولادة", "PLACE OF BIRTH"],
+  sex: ["الجنس", "SEX"],
+  maritalStatus: ["الوضع العائلي"],
+  registryNumber: ["رقم السجل"],
+};
+
+export function extraDetails(lines) {
+  const found = {};
+  for (const line of lines) {
+    const flat = plain(line).replace(/\s+/g, " ").trim();
+    for (const [field, labels] of Object.entries(EXTRA_LABELS)) {
+      if (found[field]) continue;
+      const label = labels.map((l) => plain(l)).sort((a, b) => b.length - a.length).find((l) => flat.includes(l));
+      if (!label) continue;
+      const labelWords = new Set(label.split(" "));
+      const value = String(line).replace(/[:/|]/g, " ").split(/\s+/)
+        .filter((word) => word && !labelWords.has(plain(word))).join(" ").trim();
+      if (value && value.length <= 60) found[field] = value;
+    }
+  }
+  return found;
+}
+
 export function guessDetails(text, documentType) {
   const lines = String(text).split("\n").filter((line) => line.trim() && !isCodeLine(line)).map(lineInfo);
-  const details = { surname: "", givenNames: "", documentNumber: "", issuingCountry: "", nationality: "", dateOfBirth: "", expiryDate: "" };
+  const details = { surname: "", givenNames: "", documentNumber: "", issuingCountry: "", nationality: "", dateOfBirth: "", expiryDate: "", issueDate: "" };
+  const found = {};
 
-  // The value of a label is on its own line, or on the next line when the label is alone.
   const valueOf = (index, read) => read(lines[index]) || (lines[index + 1] && lines[index + 1].kinds.size === 0 ? read(lines[index + 1]) : "");
-  const firstDate = (info) => datesIn(info.text)[0] || ""; // day first: 12.04.1995 is 12 April
+  const firstDate = (info) => datesIn(info.text)[0] || "";
 
   lines.forEach((info, index) => {
     const has = (kind) => info.kinds.has(kind);
@@ -288,39 +323,56 @@ export function guessDetails(text, documentType) {
     else if ((has("givenNames") || (has("name") && !has("surname"))) && !has("birth") && !details.givenNames) {
       details.givenNames = valueOf(index, nameIn);
     }
-    if (has("birth") && !has("other") && !details.dateOfBirth) details.dateOfBirth = valueOf(index, firstDate);
-    if (has("expiry") && !has("issued") && !details.expiryDate) details.expiryDate = valueOf(index, firstDate);
-    if (has("number") && !has("birth") && !has("expiry") && !details.documentNumber) {
-      details.documentNumber = valueOf(index, numberIn);
-    }
+    const set = (field, value) => {
+      if (value && !details[field]) {
+        details[field] = value;
+        found[field] = "label";
+      }
+    };
+    if (has("birth") && !has("other")) set("dateOfBirth", valueOf(index, firstDate));
+    if (has("expiry") && !has("issued")) set("expiryDate", valueOf(index, firstDate));
+    if (has("issued") && !has("expiry") && !has("birth")) set("issueDate", valueOf(index, firstDate));
+    if (has("number") && !has("birth") && !has("expiry") && !has("issued")) set("documentNumber", valueOf(index, numberIn));
     if (has("nationality") && !details.nationality) {
       const code = info.words.find((word) => word.kinds.length === 0 && /^[A-Z]{3}$/.test(word.plain));
-      details.nationality = code ? code.plain : countryIn(info.text);
+      set("nationality", code ? code.plain : countryIn(info.text));
     }
   });
+  for (const field of ["surname", "givenNames"]) if (details[field]) found[field] = "label";
 
-  // No date label: the dates themselves tell. The birth date is the oldest date of an adult, the
-  // expiry date the first one in the future (at most 30 years ahead).
   const thisYear = new Date().getFullYear();
   const todayText = new Date().toISOString().slice(0, 10);
   const allDates = [...new Set(lines.flatMap((info) => datesIn(info.text)))].sort();
   if (!details.dateOfBirth) {
     details.dateOfBirth = allDates.find((date) => Number(date.slice(0, 4)) >= thisYear - 120 && Number(date.slice(0, 4)) <= thisYear - 18) || "";
+    if (details.dateOfBirth) found.dateOfBirth = "inferred";
   }
   if (!details.expiryDate) {
     details.expiryDate = allDates.find((date) => date > todayText && Number(date.slice(0, 4)) <= thisYear + 30) || "";
+    if (details.expiryDate) found.expiryDate = "inferred";
   }
 
-  // The country: printed on the card ("الجمهورية اللبنانية"), or the nationality for an ID card.
-  details.issuingCountry = countryIn(text) || (documentType === "id_card" ? details.nationality : "");
-  if (documentType === "id_card" && !details.nationality) details.nationality = details.issuingCountry;
-  if (documentType === "driving_licence") details.nationality = "";
+  const printedCountry = countryIn(text);
+  details.issuingCountry = printedCountry || (documentType === "id_card" ? details.nationality : "");
+  if (details.issuingCountry) found.issuingCountry = printedCountry ? "label" : "inferred";
+  if (documentType === "id_card" && !details.nationality && details.issuingCountry) {
+    details.nationality = details.issuingCountry;
+    found.nationality = "inferred";
+  }
+  if (documentType === "driving_licence") {
+    details.nationality = "";
+    delete found.nationality;
+  }
+  const hasExpiryLabel = lines.some((info) => info.kinds.has("expiry"));
+  Object.defineProperty(details, "found", { value: found, enumerable: false });
+  Object.defineProperty(details, "hasExpiryLabel", { value: hasExpiryLabel, enumerable: false });
   return details;
 }
 
-// For each typed detail, the tokens that must ALL be on the photo for it to count as found.
-// The keys are the values of the found_on_photo column. One-letter words of a name are skipped,
-// because one letter is on almost any photo. A detail with no tokens can't be checked.
+export function lineKinds(text) {
+  return lineInfo(text).kinds;
+}
+
 export function detailTokens(details) {
   const nameWords = (name) => wordsOf(name || "").filter((word) => word.length >= 2);
   const number = wordsOf(details.documentNumber || "").join("");

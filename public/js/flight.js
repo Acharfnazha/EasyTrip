@@ -1,12 +1,9 @@
-// Flight planner: validation and a summary of the search (there is no real flight data).
-// The summary's ticket can then be bought with credit: that part is js/ticket-buy.js.
 (function () {
   'use strict';
 
   var CABINS = { economy: 'Economy', premium: 'Premium Economy', business: 'Business', first: 'First' };
   var MAX_TRAVELERS = 9;
 
-  // Today's date in the visitor's own time zone, as YYYY-MM-DD (the date input format).
   function todayISO() {
     var d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -116,8 +113,6 @@
       fields.return.min = fields.depart.value && fields.depart.value >= today ? fields.depart.value : today;
     }
 
-    // While a button is being pressed, skip blur validation: a new error message would
-    // shift the layout and the click could miss the button.
     var pressingButton = false;
     form.addEventListener('pointerdown', function (event) {
       if (event.target.closest('button')) pressingButton = true;
@@ -197,7 +192,6 @@
         travelers: travelers + ' traveler' + (travelers === 1 ? '' : 's'),
         cabin: CABINS[fields.cabin.value],
         prefs: prefs.length ? prefs.join(', ') : 'None selected',
-        // The same plan in the form the server expects (POST /api/tickets).
         ticket: {
           type: 'flight',
           origin: fields.from.value.trim().replace(/\s+/g, ' '),
@@ -227,7 +221,6 @@
       var returnRow = s('[data-summary-return-row]');
       if (returnRow) returnRow.hidden = !search.round;
 
-      // Text nodes, not innerHTML: this is the visitor's own input.
       var route = s('[data-summary-route]');
       if (route) {
         route.textContent = '';
@@ -249,7 +242,6 @@
       var smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       summary.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
       if (title) title.focus({ preventScroll: true });
-      // js/ticket-buy.js shows the fare of this ticket and the "Buy with my credit" button.
       document.dispatchEvent(new CustomEvent('easytrip:plan-ready', { detail: search.ticket }));
     }
 
@@ -258,7 +250,6 @@
       var stale = summary.querySelector('[data-summary-stale]');
       var same = JSON.stringify(readSearch()) === lastSummary;
       if (stale) stale.hidden = same;
-      // The summary no longer matches the form, so the ticket can't be bought until it is reviewed.
       document.dispatchEvent(new CustomEvent('easytrip:plan-stale', { detail: { stale: !same } }));
     }
     form.addEventListener('input', markStale);
@@ -275,10 +266,6 @@
     updateDateLimits();
     fillFromAddress();
 
-    // The home page's search opens this page with the trip in the address, like
-    // flight.html?from=Beirut&to=Paris&depart=2027-03-01&return=2027-03-08&travelers=2.
-    // The form is filled, and when everything needed is there, the summary and the fare show
-    // at once: the user doesn't type the trip twice.
     function fillFromAddress() {
       var params = new URLSearchParams(window.location.search);
       if (!params.get('from') && !params.get('to')) return;
@@ -289,7 +276,6 @@
       var travelers = Number(params.get('travelers'));
       if (Number.isInteger(travelers) && travelers >= 1 && travelers <= MAX_TRAVELERS) fields.travelers.value = String(travelers);
       fields.cabin.value = CABINS[params.get('cabin')] ? params.get('cabin') : 'economy';
-      // No return date: a one-way trip.
       var trip = form.querySelector('[data-trip][value="' + (fields.return.value ? 'round' : 'oneway') + '"]');
       if (trip) trip.checked = true;
       applyTripType();

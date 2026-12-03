@@ -1,6 +1,3 @@
-// Admin page, overview: the two bar charts, the notes under the totals, and the "newest
-// accounts" and "latest messages" lists. The figures come from GET /api/admin/overview.
-// Names and emails come from visitors, so they are always shown with textContent.
 (function () {
   'use strict';
 
@@ -29,9 +26,6 @@
     return count + ' ' + (count === 1 ? one : many);
   }
 
-  // A horizontal bar chart: one row per item, with its name, a bar and the number. The longest
-  // bar fills the row, and the others are drawn in proportion. Every bar has the same colour,
-  // because the colour says nothing here: the length and the number do.
   function drawBars(name, items, unit) {
     const list = section.querySelector('[data-bars="' + name + '"]');
     const highest = Math.max.apply(null, items.map(function (item) { return item.total; }).concat(1));
@@ -53,7 +47,6 @@
     }));
   }
 
-  // Turns [{ status: "new", total: 2 }, ...] into { new: 2, ... }.
   function totalsBy(rows, key) {
     const totals = {};
     rows.forEach(function (row) { totals[row[key]] = row.total; });
@@ -90,7 +83,6 @@
       return { label: row.country, total: row.total };
     }), ['stay', 'stays']);
 
-    // Every status is shown, in the order a message goes through them, even with 0 messages.
     const statuses = totalsBy(overview.inquiriesByStatus, 'status');
     drawBars('inquiriesByStatus', Object.keys(STATUSES).map(function (status) {
       return { label: STATUSES[status], total: statuses[status] || 0 };
@@ -122,8 +114,6 @@
     }
   }
 
-  // Start once account.js has checked that an admin is logged in, and draw again when a stay
-  // or a message changes in another section.
   ['easytrip:admin-ready', 'easytrip:stays-changed', 'easytrip:inquiries-changed', 'easytrip:bookings-changed'].forEach(function (name) {
     document.addEventListener(name, load);
   });

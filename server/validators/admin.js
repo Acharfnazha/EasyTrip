@@ -1,16 +1,13 @@
-// Checks what the admin sends from the newer sections of the admin page: the identity
-// verifications, an account's role, and the destinations.
 import { readText, readPositiveInt } from "./common.js";
 
-export const VERIFICATION_STATUSES = ["unverified", "pending", "verified", "rejected"];
-export const ROLES = ["customer", "admin"];
+export const VERIFICATION_STATUSES = ["unverified", "processing", "pending", "info_required", "verified", "rejected"];
+export const ROLES = ["customer", "provider", "admin"];
 export const SEASONS = ["winter", "spring", "summer", "autumn"];
 
-const NOTE_MAX = 255; // The same as id_documents.review_note.
+const NOTE_MAX = 255;
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
 
-// The list's page and limit, the same rules as every other list.
 function readPage(query, data, errors) {
   data.page = query.page === undefined ? 1 : readPositiveInt(query.page);
   data.limit = query.limit === undefined ? DEFAULT_LIMIT : readPositiveInt(query.limit);
@@ -20,7 +17,6 @@ function readPage(query, data, errors) {
   }
 }
 
-// /api/admin/verifications?status=pending&q=lara&page=1&limit=10
 export function checkVerificationFilters(query) {
   const data = { status: readText(query.status), search: readText(query.q) };
   const errors = {};
@@ -32,33 +28,29 @@ export function checkVerificationFilters(query) {
   return { data, errors };
 }
 
-// The admin's decision: { decision: "approve" or "reject", note }. A refusal needs a note,
-// because the user must know what to fix.
 export function checkVerificationDecision(body) {
   const data = {
     decision: readText(body.decision),
     note: readText(body.note).replace(/\s+/g, " "),
   };
   const errors = {};
-  if (data.decision !== "approve" && data.decision !== "reject") {
-    errors.decision = "Choose to approve or to reject.";
+  if (!["approve", "reject", "request_info"].includes(data.decision)) {
+    errors.decision = "Choose to approve, to reject, or to ask for more information.";
   }
-  if (data.decision === "reject" && !data.note) {
+  if ((data.decision === "reject" || data.decision === "request_info") && !data.note) {
     errors.note = "Say why, so the customer knows what to fix (for example: the document isn't readable in the selfie).";
   }
   if (data.note.length > NOTE_MAX) errors.note = `The note must be ${NOTE_MAX} characters or fewer.`;
   return { data, errors };
 }
 
-// { role: "customer" or "admin" }
 export function checkRoleChange(body) {
   const data = { role: readText(body.role) };
   const errors = {};
-  if (!ROLES.includes(data.role)) errors.role = "role must be customer or admin.";
+  if (!ROLES.includes(data.role)) errors.role = "role must be customer, provider or admin.";
   return { data, errors };
 }
 
-// The destination form: { name, country, season }. The same limits as the columns.
 export function checkDestination(body) {
   const data = {
     name: readText(body.name).replace(/\s+/g, " "),

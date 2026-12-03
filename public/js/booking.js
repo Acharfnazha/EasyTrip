@@ -1,7 +1,3 @@
-// Hotels and chalets pages: the booking form in the stay's details dialog. A logged-in user
-// chooses the dates, sees the price and what it leaves of their credit, and books. The credit
-// is money an admin added to the account; when it isn't enough, the stay can't be booked.
-// The server works out the real price and checks everything again (POST /api/bookings).
 (function () {
   'use strict';
 
@@ -26,19 +22,16 @@
   const start = form.elements.startDate;
   const end = form.elements.endDate;
 
-  let stay = null; // The stay in the dialog.
-  let credit = 0; // The user's credit, from the server.
-  let booked = []; // The nights already taken: [{ startDate, endDate }].
-  let openNumber = 0; // Only the answers for the stay opened last are used.
-
-  // ---------- Dates and money ----------
+  let stay = null;
+  let credit = 0;
+  let booked = [];
+  let openNumber = 0;
 
   function isoDate(date) {
     const pad = function (n) { return String(n).padStart(2, '0'); };
     return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
   }
 
-  // "2027-01-18" plus 1 day is "2027-01-19".
   function addDays(iso, days) {
     const date = new Date(iso + 'T00:00:00');
     date.setDate(date.getDate() + days);
@@ -53,13 +46,10 @@
     return new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
-  // "$560" for a whole amount, "$1,000.50" with cents.
   function money(amount) {
     const digits = Number.isInteger(amount) ? 0 : 2;
     return '$' + amount.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
-
-  // ---------- Showing things ----------
 
   function setError(name, message) {
     const field = form.elements[name];
@@ -80,7 +70,6 @@
     note.hidden = !message;
   }
 
-  // "Already booked: 20 Dec 2026 to 24 Dec 2026, ..."
   function showTaken() {
     if (booked.length === 0) {
       taken.hidden = true;
@@ -94,14 +83,10 @@
     taken.hidden = false;
   }
 
-  // Two stays overlap when each one starts before the other ends. A stay can start on the day
-  // another one ends.
   function overlapsBooked(first, last) {
     return booked.some(function (range) { return range.startDate < last && range.endDate > first; });
   }
 
-  // Works out the price of the chosen dates and what it leaves of the credit, and says why
-  // the booking can't be made when it can't. Returns true when the form can be sent.
   function update(showMissing) {
     setError('startDate', '');
     setError('endDate', '');
@@ -137,9 +122,6 @@
       return false;
     }
 
-    // Cents are whole numbers, so 3 nights at $99.99 is exactly $299.97.
-    // With a discount, the server takes the percent off the whole stay, in cents, half a cent up
-    // (server/utils/discounts.js); the same is done here so both show the same total.
     const cents = Math.round(stay.price * 100) * nights;
     const percent = stay.discount ? stay.discount.percent : 0;
     const total = Math.round(cents * (100 - percent) / 100) / 100;
@@ -162,15 +144,13 @@
       return false;
     }
     if (left < 0) {
-      showStatus('You need ' + money(-left) + ' more credit for these dates. Ask the EasyTrip team to add credit to your account.');
+      showStatus('You need ' + money(-left) + ' more in your wallet for these dates. Contact the EasyTrip team to add funds.');
       submit.disabled = true;
-      ask.textContent = 'Ask for credit';
+      ask.textContent = 'Add funds';
       return false;
     }
     return true;
   }
-
-  // ---------- Opening a stay ----------
 
   async function readJson(url) {
     try {
@@ -189,7 +169,6 @@
     done.hidden = true;
     showNote('Checking your account...');
 
-    // Who is logged in (with their credit), and which nights of this stay are taken.
     const answers = await Promise.all([
       readJson('/api/auth/me'),
       readJson('/api/stays/' + stay.id + '/booked-dates')
@@ -203,13 +182,12 @@
     }
     const guestLink = guest.querySelector('a');
     if (!answers[0].user) {
-      showNote('Log in to book this stay. Bookings are paid with the credit on your account.');
+      showNote('Log in to book this stay. Bookings are paid from your EasyTrip wallet.');
       guestLink.textContent = 'Log in to book';
       guestLink.href = 'login.html';
       guest.hidden = false;
       return;
     }
-    // Booking needs a verified identity (the server checks it again).
     const me = answers[0].user;
     if (me.verificationRequired && !me.idVerified) {
       showNote(me.idStatus === 'pending'
@@ -231,7 +209,6 @@
     start.min = today;
     start.max = isoDate(nextYear);
     end.min = addDays(today, 1);
-    // The dates and guests already chosen in the Stays search card, so they aren't typed twice.
     const searched = function (name) {
       const field = document.querySelector('[data-listing-filters] [data-filter="' + name + '"]');
       return field ? field.value : '';
@@ -246,8 +223,8 @@
     update(false);
 
     showNote(credit > 0
-      ? 'You have ' + money(credit) + ' of credit. Choose your dates to see the price.'
-      : 'You have no credit yet. Ask the EasyTrip team to add credit to your account, then you can book this stay.');
+      ? 'Your wallet has ' + money(credit) + '. Choose your dates to see the price. The price is reserved until the booking is confirmed.'
+      : 'Your wallet is empty. Contact the EasyTrip team to add funds, then you can request this stay.');
     form.hidden = false;
   }
 
@@ -255,8 +232,6 @@
 
   form.addEventListener('input', function () { update(false); });
   form.addEventListener('change', function () { update(false); });
-
-  // ---------- Booking ----------
 
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
@@ -278,7 +253,8 @@
           accId: stay.id,
           startDate: start.value,
           endDate: end.value,
-          travelers: form.elements.travelers.value
+          travelers: form.elements.travelers.value,
+          specialRequests: form.elements.specialRequests ? form.elements.specialRequests.value : ''
         })
       });
       result = await response.json();
@@ -288,7 +264,7 @@
       return;
     } finally {
       submit.disabled = false;
-      submit.textContent = 'Book with my credit';
+      submit.textContent = 'Request this booking';
     }
 
     if (response.ok) {
@@ -305,8 +281,6 @@
       status.focus();
       return;
     }
-    // The server knows more than the page: the credit may have changed, or someone else may
-    // have booked these nights a moment ago.
     if (result.code === 'no-credit') {
       credit = result.credit;
       update(false);

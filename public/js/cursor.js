@@ -1,4 +1,3 @@
-// Shared, optional pointer polish. No dependencies and no permanent frame loop.
 (function () {
   'use strict';
 
@@ -14,7 +13,6 @@
     dispose = capable.matches ? initialize() : null;
   }
 
-  // If this request fails, the native cursor is never hidden.
   stylesheet.addEventListener('load', () => {
     syncMode();
     capable.addEventListener('change', syncMode);
@@ -105,7 +103,6 @@
 
     function updateTarget() {
       const action = target.closest(interactive);
-      // Keep native controls, selectable copy, and browser top-layer dialogs familiar.
       if (target.closest(native) || (!action && target.closest(text)) || document.querySelector('dialog[open]')) {
         hide(true);
         return false;
@@ -134,7 +131,6 @@
         }
         spotlight.style.opacity = card ? '1' : '0';
       }
-      // Image treatment only for images inside real interactive targets.
       layer.dataset.kind = button ? 'button' : action && target.closest('img, picture') ? 'image' : action ? 'link' : 'default';
       previousTarget = target;
       return true;
@@ -154,7 +150,6 @@
         }
         let aimX = x, aimY = y;
         if (buttonRect) {
-          // Attraction is capped at 2px; the central dot stays at the real pointer.
           aimX += Math.max(-2, Math.min(2, (buttonRect.left + buttonRect.width / 2 - x) * .025));
           aimY += Math.max(-2, Math.min(2, (buttonRect.top + buttonRect.height / 2 - y) * .025));
         }
@@ -206,7 +201,6 @@
         moved = false;
         if (unsettled) wake();
       } catch (error) {
-        // A failed enhancement must never leave an invisible system cursor.
         destroy();
       }
     }
@@ -244,7 +238,6 @@
     listen(document, 'visibilitychange', hide);
     listen(window, 'blur', hide);
     listen(window, 'pagehide', hide);
-    // Discard cached geometry on scroll/resize; resume only on a fresh mouse move.
     listen(window, 'scroll', hide, { capture: true, passive: true });
     listen(window, 'resize', hide, { passive: true });
     return destroy;

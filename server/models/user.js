@@ -1,47 +1,65 @@
-// MODEL: the only file that talks to the "users" table.
-// Every query uses ? placeholders, so user input is sent as data and never becomes SQL code.
 import db, { escapeLike } from "../utils/database.js";
 
-// The user without the password hash. Used for "who is logged in" and the private routes.
+export const MAX_FAILED_LOGINS = 8;
+export const LOCK_MINUTES = 15;
+
+const PUBLIC_COLUMNS = `u.user_id, u.first_name, u.last_name, u.email, u.role, u.status, u.status_reason,
+  u.email_verified_at, u.credit, u.created_at, u.last_login_at,
+  d.status AS id_status,
+  (d.status = 'verified' AND (d.expiry_date IS NULL OR d.expiry_date >= CURDATE())) AS id_verified,
+  p.status AS provider_status`;
+
+const PUBLIC_JOINS = `FROM users u
+  LEFT JOIN id_documents d ON d.user_id = u.user_id
+  LEFT JOIN provider_profiles p ON p.user_id = u.user_id`;
+
 export async function findById(userId) {
-  const [rows] = await db.execute(
-    `SELECT u.user_id, u.first_name, u.last_name, u.email, u.role, u.credit, u.created_at,
-            d.status AS id_status,
-            (d.status = 'verified' AND (d.expiry_date IS NULL OR d.expiry_date >= CURDATE())) AS id_verified
-     FROM users u
-     LEFT JOIN id_documents d ON d.user_id = u.user_id
-     WHERE u.user_id = ?`,
-    [userId]
-  );
+  const [rows] = await db.execute(`SELECT ${PUBLIC_COLUMNS} ${PUBLIC_JOINS} WHERE u.user_id = ?`, [userId]);
   return rows[0];
 }
 
-// The user with the password hash. Only login uses it, to compare the password.
 export async function findByEmailWithPassword(email) {
   const [rows] = await db.execute(
-    "SELECT user_id, first_name, last_name, email, role, credit, created_at, password_hash FROM users WHERE email = ?",
+    `SELECT user_id, first_name, last_name, email, role, status, credit, created_at, password_hash,
+            failed_logins, locked_until, (locked_until IS NOT NULL AND locked_until > NOW()) AS is_locked
+     FROM users WHERE email = ?`,
     [email]
   );
   return rows[0];
 }
 
-// The user with this email, without the password hash. "Continue with Google" uses it.
 export async function findByEmail(email) {
-  const [rows] = await db.execute(
-    "SELECT user_id, first_name, last_name, email, role, credit, created_at FROM users WHERE email = ?",
-    [email]
-  );
+  const [rows] = await db.execute(`SELECT ${PUBLIC_COLUMNS} ${PUBLIC_JOINS} WHERE u.email = ?`, [email]);
   return rows[0];
 }
 
-// Every customer's name and email (not admins), by name. The admin's discount form suggests them.
+export async function recordFailedLogin(userId) {
+  await db.execute(
+    `UPDATE users SET
+       locked_until = IF(failed_logins + 1 >= ?, NOW() + INTERVAL ? MINUTE, locked_until),
+       failed_logins = IF(failed_logins + 1 >= ?, 0, failed_logins + 1)
+     WHERE user_id = ?`,
+    [MAX_FAILED_LOGINS, LOCK_MINUTES, MAX_FAILED_LOGINS, userId]
+  );
+}
+
+export async function recordLogin(userId) {
+  await db.execute(
+    `UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = NOW(),
+       email_verified_at = COALESCE(email_verified_at, NOW())
+     WHERE user_id = ?`,
+    [userId]
+  );
+}
+
+export async function markEmailVerified(userId) {
+  await db.execute("UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW()) WHERE user_id = ?", [userId]);
+}
+
 export async function findCustomersShort() {
   const [rows] = await db.execute(
-    `SELECT user_id, first_name, last_name, email
-     FROM users
-     WHERE role = 'customer'
-     ORDER BY first_name, last_name
-     LIMIT 2000`
+    `SELECT user_id, first_name, last_name, email FROM users
+     WHERE role IN ('customer', 'provider') ORDER BY first_name, last_name LIMIT 2000`
   );
   return rows;
 }
@@ -51,77 +69,91 @@ export async function emailExists(email) {
   return rows.length > 0;
 }
 
-// The role isn't in the INSERT, so a new account always gets the database default: customer.
-// Returns the id of the new user.
-export async function create(firstName, lastName, email, passwordHash) {
+export async function create(firstName, lastName, email, passwordHash, accountType = "customer") {
+  const role = accountType === "provider" ? "provider" : "customer";
   const [result] = await db.execute(
-    "INSERT INTO users (first_name, last_name, email, password_hash) VALUES (?, ?, ?, ?)",
-    [firstName, lastName, email, passwordHash]
+    "INSERT INTO users (first_name, last_name, email, password_hash, role, password_changed_at) VALUES (?, ?, ?, ?, ?, NOW())",
+    [firstName, lastName, email, passwordHash, role]
   );
   return result.insertId;
 }
 
-// An account made by "Continue with Google". It has no password (password_hash is NULL), so it
-// can only log in through Google. Returns the id of the new user.
 export async function createFromGoogle(firstName, lastName, email) {
   const [result] = await db.execute(
-    "INSERT INTO users (first_name, last_name, email, password_hash) VALUES (?, ?, ?, NULL)",
+    "INSERT INTO users (first_name, last_name, email, password_hash, email_verified_at) VALUES (?, ?, ?, NULL, NOW())",
     [firstName, lastName, email]
   );
   return result.insertId;
 }
 
-// One page of accounts for the admin, newest first, with each user's credit and how many
-// bookings they have (a subquery), and how many accounts match in total (for the page count).
-// The search looks in the names and the email.
 export async function findAllForAdmin(filters) {
+  const conditions = [];
   const values = [];
-  let where = "";
   if (filters.search) {
     const pattern = "%" + escapeLike(filters.search) + "%";
-    where = "WHERE (CONCAT(u.first_name, ' ', u.last_name) LIKE ? OR u.email LIKE ?)";
-    values.push(pattern, pattern);
+    conditions.push("(CONCAT(u.first_name, ' ', u.last_name) LIKE ? OR u.email LIKE ? OR p.business_name LIKE ?)");
+    values.push(pattern, pattern, pattern);
   }
+  if (filters.role) { conditions.push("u.role = ?"); values.push(filters.role); }
+  if (filters.status) { conditions.push("u.status = ?"); values.push(filters.status); }
+  if (filters.idStatus === "none") conditions.push("d.status IS NULL");
+  else if (filters.idStatus) { conditions.push("d.status = ?"); values.push(filters.idStatus); }
+  const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
   const offset = (filters.page - 1) * filters.limit;
 
-  const [countRows] = await db.execute(`SELECT COUNT(*) AS total FROM users u ${where}`, values);
+  const [countRows] = await db.execute(`SELECT COUNT(*) AS total ${PUBLIC_JOINS} ${where}`, values);
   const [rows] = await db.execute(
-    `SELECT u.user_id, u.first_name, u.last_name, u.email, u.role, u.credit, u.created_at,
+    `SELECT ${PUBLIC_COLUMNS}, p.business_name,
             (SELECT COUNT(*) FROM bookings b WHERE b.user_id = u.user_id) AS booking_count,
-            (SELECT COUNT(*) FROM tickets k WHERE k.user_id = u.user_id) AS ticket_count,
-            d.status AS id_status
-     FROM users u
-     LEFT JOIN id_documents d ON d.user_id = u.user_id
+            (SELECT COUNT(*) FROM tickets k WHERE k.user_id = u.user_id) AS ticket_count
+     ${PUBLIC_JOINS}
      ${where}
      ORDER BY u.created_at DESC, u.user_id DESC
      LIMIT ? OFFSET ?`,
     [...values, filters.limit, offset]
   );
-  return { rows: rows, total: countRows[0].total };
+  return { rows, total: countRows[0].total };
 }
 
-// A new password (its bcrypt hash). An account made with Google gets its first password this way.
 export async function updatePassword(userId, passwordHash) {
-  await db.execute("UPDATE users SET password_hash = ? WHERE user_id = ?", [passwordHash, userId]);
+  await db.execute(
+    `UPDATE users SET password_hash = ?, password_changed_at = NOW(), failed_logins = 0, locked_until = NULL,
+       email_verified_at = COALESCE(email_verified_at, NOW())
+     WHERE user_id = ?`,
+    [passwordHash, userId]
+  );
 }
 
-// The admin changes a role. Returns true when the account exists.
 export async function setRole(userId, role) {
   const [result] = await db.execute("UPDATE users SET role = ? WHERE user_id = ?", [role, userId]);
   return result.affectedRows > 0;
 }
 
-// Deletes an account. The database deletes its bookings, tickets, credit history and identity
-// document with it (ON DELETE CASCADE), and keeps its contact messages without the account
-// (SET NULL). Returns true when there was one.
+export async function setStatus(userId, status, reason) {
+  const [result] = await db.execute("UPDATE users SET status = ?, status_reason = ? WHERE user_id = ?", [status, reason || null, userId]);
+  return result.affectedRows > 0;
+}
+
+export async function countActiveAdmins() {
+  const [[row]] = await db.execute("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND status = 'active'");
+  return row.n;
+}
+
+export async function hasFinancialRecords(userId) {
+  const [[row]] = await db.execute(
+    `SELECT (SELECT COUNT(*) FROM credit_transactions WHERE user_id = ?)
+          + (SELECT COUNT(*) FROM provider_transactions WHERE provider_id = ?)
+          + (SELECT COUNT(*) FROM invoices WHERE user_id = ?) AS n`,
+    [userId, userId, userId]
+  );
+  return row.n > 0;
+}
+
 export async function deleteById(userId) {
   const [result] = await db.execute("DELETE FROM users WHERE user_id = ?", [userId]);
   return result.affectedRows > 0;
 }
 
-// Ends the user's sessions in every browser, except keepSessionId (the one making the change,
-// or "" for none). A session is a row of the "sessions" table, whose data is JSON like
-// {"cookie":{...},"userId":7}. Used after a password reset and when an account is deleted.
 export async function endSessions(userId, keepSessionId) {
   await db.execute(
     `DELETE FROM sessions

@@ -1,8 +1,6 @@
-/* Hotels and chalets listings (hotels.html, chalets.html) */
-
 .lst-intro {
   padding-block: 40px 48px;
-  background: #f3f8fb;
+  background: light-dark(#f3f8fb, #0a1119);
 }
 
 .lst-intro__inner {
@@ -29,14 +27,14 @@
 }
 
 .lst-breadcrumb a {
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .lst-breadcrumb a:hover {
-  color: var(--et-primary-hover);
+  color: var(--et-primary-hover-fg);
 }
 
 .lst-breadcrumb [aria-current="page"] {
@@ -46,7 +44,7 @@
 
 .lst-intro__title {
   margin: 0 0 12px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(2rem, 1.3rem + 2.4vw, 3rem);
   font-weight: 700;
@@ -58,7 +56,7 @@
 .lst-intro__text {
   max-width: 46ch;
   margin: 0;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
   font-size: 18px;
 }
 
@@ -82,7 +80,7 @@
   padding: 20px 24px;
   border: 1px solid var(--et-line);
   border-radius: 16px;
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .lst-toolbar[hidden] {
@@ -107,7 +105,7 @@
 }
 
 .lst-field__value {
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-weight: 700;
 }
 
@@ -120,19 +118,19 @@
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
-  border: 1px solid #7a8ca3;
+  border: 1px solid light-dark(#7a8ca3, #4e5f74);
   border-radius: 10px;
-  background: #fff;
+  background: var(--et-surface);
   color: var(--et-ink);
-  font: 16px/1.2 var(--et-font);   /* 16px stops iOS zooming into the field */
+  font: 16px/1.2 var(--et-font);
 }
 
 .lst-field__input:hover {
-  border-color: var(--et-royal);
+  border-color: var(--et-royal-line);
 }
 
 .lst-field__input::placeholder {
-  color: #6b778c;
+  color: light-dark(#6b778c, #8e98ab);
 }
 
 .lst-field__range {
@@ -158,7 +156,7 @@
 
 .lst-results-head__title {
   margin: 0 0 6px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
   font-weight: 700;
@@ -177,7 +175,7 @@
   padding: 6px 14px;
   border-radius: 999px;
   background: var(--et-ice);
-  color: var(--et-royal);
+  color: var(--et-royal-fg);
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
@@ -200,12 +198,12 @@
   overflow: hidden;
   border: 1px solid var(--et-line);
   border-radius: 16px;
-  background: #fff;
+  background: var(--et-surface);
   transition: border-color .2s ease, box-shadow .2s ease;
 }
 
 .lst-card:hover {
-  border-color: #b9d6e8;
+  border-color: light-dark(#b9d6e8, #284150);
   box-shadow: 0 18px 36px -28px rgba(0, 27, 72, .5);
 }
 
@@ -226,7 +224,7 @@
 
 .lst-card__name {
   margin: 0 0 4px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 19px;
   font-weight: 600;
@@ -253,7 +251,7 @@
 
 .lst-card__text {
   margin: 12px 0 18px;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
   font-size: 15.5px;
   line-height: 1.55;
 }
@@ -279,7 +277,7 @@
 }
 
 .lst-card__price-value {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 20px;
   font-weight: 700;
@@ -304,9 +302,9 @@
 
 .lst-empty {
   padding: 48px 24px;
-  border: 1px dashed #b9d6e8;
+  border: 1px dashed light-dark(#b9d6e8, #284150);
   border-radius: 16px;
-  background: #f8fbfd;
+  background: light-dark(#f8fbfd, #0a1119);
   text-align: center;
 }
 
@@ -317,7 +315,7 @@
 
 .lst-empty__title {
   margin: 0 0 8px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 22px;
   font-weight: 600;
@@ -342,9 +340,9 @@
   overflow: auto;
   border: 0;
   border-radius: 20px;
-  background: #fff;
+  background: var(--et-surface);
   color: var(--et-ink);
-  box-shadow: 0 30px 60px -20px rgba(0, 18, 47, .5);
+  box-shadow: 0 30px 60px -20px light-dark(rgba(0, 18, 47, .5), rgba(0, 0, 0, 0.7));
 }
 
 .lst-dialog::backdrop {
@@ -366,8 +364,8 @@
   padding: 0;
   border: 1px solid var(--et-line);
   border-radius: 50%;
-  background: #fff;
-  color: var(--et-navy);
+  background: var(--et-surface);
+  color: var(--et-navy-fg);
   cursor: pointer;
 }
 
@@ -398,7 +396,7 @@
 
 .lst-dialog__title {
   margin: 0 0 4px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 24px;
   font-weight: 700;
@@ -407,7 +405,7 @@
 
 .lst-dialog__text {
   margin: 14px 0;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
   font-size: 16px;
 }
 
@@ -484,7 +482,7 @@
 
 .chalets-page {
   --lst-accent: #1d6b57;
-  --lst-tint: #eef5f1;
+  --lst-tint: light-dark(#eef5f1, #1b222b);
 }
 
 .lst-intro--chalets {
@@ -507,15 +505,14 @@
 .lst-results-head__lede {
   max-width: 80ch;
   margin: 0 0 8px;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
   font-size: 17px;
 }
 
-/* Shown above the name, but it comes after it in the HTML so the heading is read first. */
 .lst-card__meta {
   order: -1;
   margin: 0 0 6px;
-  color: var(--lst-accent, var(--et-royal));
+  color: light-dark(var(--lst-accent, var(--et-royal)), #86cfb8);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: .06em;
@@ -562,9 +559,9 @@
   gap: 6px;
   min-height: 44px;
   padding: 0 16px;
-  border: 1px solid #7a8ca3;
+  border: 1px solid light-dark(#7a8ca3, #4e5f74);
   border-radius: 999px;
-  background: #fff;
+  background: var(--et-surface);
   color: var(--et-ink);
   font: 600 15px/1.2 var(--et-font);
   cursor: pointer;
@@ -580,12 +577,12 @@
 }
 
 .lst-chip:hover {
-  border-color: var(--et-royal);
+  border-color: var(--et-royal-line);
   background: var(--et-ice);
 }
 
 .lst-chip[aria-pressed="true"] {
-  border-color: var(--et-royal);
+  border-color: var(--et-royal-line);
   background: var(--et-royal);
   color: #fff;
 }
@@ -690,8 +687,6 @@
   }
 }
 
-/* Booking form in the details dialog (js/booking.js) */
-
 .lst-book [hidden] {
   display: none;
 }
@@ -719,15 +714,15 @@
   width: 100%;
   min-height: 48px;
   padding: 0 12px;
-  border: 1px solid #7a8ca3;
+  border: 1px solid light-dark(#7a8ca3, #4e5f74);
   border-radius: 10px;
-  background: #fff;
+  background: var(--et-surface);
   color: var(--et-ink);
-  font: 16px/1.3 var(--et-font);   /* 16px stops iOS zooming into the field */
+  font: 16px/1.3 var(--et-font);
 }
 
 .lst-book__input:hover {
-  border-color: var(--et-royal);
+  border-color: var(--et-royal-line);
 }
 
 .lst-book__input[aria-invalid="true"] {
@@ -737,7 +732,7 @@
 .lst-book__error {
   grid-column: 1 / -1;
   margin: 6px 0 0;
-  color: #b42318;
+  color: light-dark(#b42318, #ff9c8c);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
@@ -750,7 +745,6 @@
   line-height: 1.5;
 }
 
-/* The price of the chosen nights and what it leaves of the credit, like a receipt. */
 .lst-book__sum {
   display: grid;
   gap: 8px;
@@ -785,7 +779,7 @@
 
 .lst-book__sum-left dt,
 .lst-book__sum-left dd {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-weight: 700;
 }
 
@@ -795,7 +789,7 @@
   border: 1px solid #b42318;
   border-left-width: 5px;
   border-radius: 10px;
-  background: #fef3f2;
+  background: light-dark(#fef3f2, #2a1d1c);
   color: var(--et-ink);
   font-size: 14.5px;
   line-height: 1.45;
@@ -807,7 +801,7 @@
   border: 1px solid #067647;
   border-left-width: 5px;
   border-radius: 10px;
-  background: #ecfdf3;
+  background: light-dark(#ecfdf3, #15231c);
   color: var(--et-ink);
   font-size: 15px;
   line-height: 1.5;
@@ -829,15 +823,13 @@
   }
 }
 
-/* ---------- Stays (stays.html): the search card, like a booking app ---------- */
-
 .lst-browse--stays {
   padding-top: 40px;
 }
 
 .stays-head__title {
   margin: 0;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font: 700 clamp(28px, 4vw, 40px)/1.15 var(--et-display);
 }
 
@@ -864,7 +856,6 @@
   display: none;
 }
 
-/* The main row: one rounded bar, its fields separated by thin lines, the button at the end. */
 .stays-search__main {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, .8fr) auto;
@@ -872,7 +863,7 @@
   padding: 8px 8px 8px 0;
   border: 1px solid var(--et-line);
   border-radius: 999px;
-  background: #fff;
+  background: var(--et-surface);
   box-shadow: 0 10px 30px -18px rgba(0, 27, 72, .45);
 }
 
@@ -887,7 +878,7 @@
 
 .stays-search__label {
   display: block;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: .02em;
@@ -908,7 +899,7 @@
 }
 
 .stays-search__field:focus-within .stays-search__label {
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
 }
 
 .stays-search__go {
@@ -930,12 +921,11 @@
 .stays-search__error {
   margin: 0;
   padding-left: 22px;
-  color: #b42318;
+  color: light-dark(#b42318, #ff9c8c);
   font-size: 14.5px;
   font-weight: 600;
 }
 
-/* The second row: the finer filters, smaller and quieter. */
 .stays-search__more {
   display: flex;
   flex-wrap: wrap;
@@ -946,9 +936,9 @@
 .stays-search__select {
   min-height: 40px;
   padding: 0 12px;
-  border: 1px solid #b9c7d6;
+  border: 1px solid light-dark(#b9c7d6, #384450);
   border-radius: 10px;
-  background: #fff;
+  background: var(--et-surface);
   color: var(--et-ink);
   font: 15px/1.2 var(--et-font);
 }
@@ -966,7 +956,7 @@
   padding: 0 6px;
   border: 0;
   background: none;
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font: 600 15px/1 var(--et-font);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -982,7 +972,6 @@
   margin-bottom: 18px;
 }
 
-/* Phones and tablets: the search bar becomes a card, one field per line. */
 @media (max-width: 56em) {
   .stays-search__main {
     grid-template-columns: 1fr 1fr;
@@ -1022,7 +1011,6 @@
   }
 }
 
-/* The "Filters" fold: on a computer its title is hidden (the filters are always open). */
 .stays-search__toggle {
   display: none;
 }
@@ -1034,10 +1022,10 @@
     gap: 8px;
     min-height: 44px;
     padding: 0 16px;
-    border: 1px solid #b9c7d6;
+    border: 1px solid light-dark(#b9c7d6, #384450);
     border-radius: 999px;
-    background: #fff;
-    color: var(--et-navy);
+    background: var(--et-surface);
+    color: var(--et-navy-fg);
     font-weight: 600;
     cursor: pointer;
     list-style: none;
@@ -1052,7 +1040,6 @@
   }
 }
 
-/* Hotels and chalets: the dates row at the top of the filter bar (check-in, check-out, guests). */
 .lst-dates {
   grid-column: 1 / -1;
   display: grid;
@@ -1065,7 +1052,7 @@
 .lst-dates__error {
   grid-column: 1 / -1;
   margin: -8px 0 0;
-  color: #b42318;
+  color: light-dark(#b42318, #ff9c8c);
   font-size: 14.5px;
   font-weight: 600;
 }
@@ -1085,33 +1072,36 @@
   }
 }
 
-/* ---------- Discounts (an admin's discount, from the server) ---------- */
 .lst-card__deal {
   display: inline-block;
   margin: 0 0 8px;
   padding: 3px 10px;
   border-radius: 999px;
-  background: #e6f6ee;
-  color: #0b6b3a;
+  background: light-dark(#e6f6ee, #182620);
+  color: light-dark(#0b6b3a, #81d39c);
   font-size: 13px;
   font-weight: 700;
 }
 
 .lst-card__old-price {
   margin-right: 2px;
-  color: #6b7a90;
+  color: light-dark(#6b7a90, #8b97a9);
   font-size: 15px;
   font-weight: 500;
 }
 
 .lst-book__sum-discount dt,
 .lst-book__sum-discount dd {
-  color: #0b6b3a;
+  color: light-dark(#0b6b3a, #81d39c);
   font-weight: 600;
 }
 
 .lst-book__sum-final dt,
 .lst-book__sum-final dd {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-weight: 700;
 }
+
+.lst-book__field--wide { grid-column: 1 / -1; }
+.lst-book__optional { color: var(--et-muted, #56627a); font-weight: 400; }
+textarea.lst-book__input { min-height: 64px; padding-top: 10px; resize: vertical; font: inherit; }

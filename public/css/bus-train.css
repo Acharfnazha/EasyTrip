@@ -1,8 +1,6 @@
-/* Bus & train page (bus-train.html) */
-
 .ground-travel-page {
-  --ground-error: #b42318;
-  --ground-surface: #f3f8fb;
+  --ground-error: light-dark(#b42318, #ff9c8c);
+  --ground-surface: light-dark(#f3f8fb, #0a1119);
   --ground-bus: var(--et-primary);
   --ground-train: #1d6b57;
 }
@@ -14,7 +12,7 @@
 
 .ground-section-head__title {
   margin: 0 0 8px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(1.6rem, 1.2rem + 1.3vw, 2.25rem);
   font-weight: 700;
@@ -24,7 +22,7 @@
 
 .ground-section-head__text {
   margin: 0;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
   font-size: 17px;
 }
 
@@ -32,14 +30,14 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .ground-text-link:hover {
-  color: var(--et-primary-hover);
+  color: var(--et-primary-hover-fg);
 }
 
 .ground-hero {
@@ -71,7 +69,7 @@
 }
 
 .ground-breadcrumb a {
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -85,7 +83,7 @@
 .ground-hero__title {
   max-width: 16ch;
   margin: 0 0 14px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(2rem, 1.3rem + 2.4vw, 3.1rem);
   font-weight: 700;
@@ -96,7 +94,7 @@
 .ground-hero__text {
   max-width: 46ch;
   margin: 0 0 28px;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
   font-size: 18px;
 }
 
@@ -142,7 +140,7 @@
   border: 1px solid var(--et-line);
   border-top: 4px solid var(--route-accent);
   border-radius: 20px;
-  background: #fff;
+  background: var(--et-surface);
   transition: border-color .2s ease;
 }
 
@@ -183,9 +181,9 @@
 .route-planner__segments {
   display: inline-flex;
   padding: 4px;
-  border: 1px solid #7a8ca3;
+  border: 1px solid light-dark(#7a8ca3, #4e5f74);
   border-radius: 12px;
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .route-planner__segment {
@@ -268,19 +266,19 @@
   width: 100%;
   min-height: 50px;
   padding: 0 14px;
-  border: 1px solid #7a8ca3;
+  border: 1px solid light-dark(#7a8ca3, #4e5f74);
   border-radius: 10px;
-  background: #fff;
+  background: var(--et-surface);
   color: var(--et-ink);
-  font: 16px/1.2 var(--et-font);   /* 16px stops iOS zooming into the field */
+  font: 16px/1.2 var(--et-font);
 }
 
 .route-planner__input:hover {
-  border-color: var(--et-royal);
+  border-color: var(--et-royal-line);
 }
 
 .route-planner__input::placeholder {
-  color: #6b778c;
+  color: light-dark(#6b778c, #8e98ab);
 }
 
 .route-planner__input[aria-invalid="true"] {
@@ -296,10 +294,10 @@
   height: 48px;
   margin-top: 29px;
   padding: 0;
-  border: 1px solid #7a8ca3;
+  border: 1px solid light-dark(#7a8ca3, #4e5f74);
   border-radius: 999px;
-  background: #fff;
-  color: var(--et-navy);
+  background: var(--et-surface);
+  color: var(--et-navy-fg);
   font: 600 15px/1 var(--et-font);
   cursor: pointer;
   transition: background-color .2s ease, border-color .2s ease;
@@ -310,7 +308,7 @@
 }
 
 .route-planner__swap:hover {
-  border-color: var(--et-royal);
+  border-color: var(--et-royal-line);
   background: var(--et-ice);
 }
 
@@ -417,7 +415,7 @@
   border: 1px solid var(--et-line);
   border-top: 4px solid var(--route-accent);
   border-radius: 20px;
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .route-summary[hidden] {
@@ -426,7 +424,7 @@
 
 .route-summary__title {
   margin: 0 0 6px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 24px;
   font-weight: 700;
@@ -462,7 +460,7 @@
 
 .route-summary__details > div {
   padding: 14px 16px;
-  background: #fff;
+  background: var(--et-surface);
 }
 
 .route-summary__details > div[hidden] {
@@ -491,8 +489,8 @@
   padding: 12px 14px;
   border-left: 3px solid #b54708;
   border-radius: 8px;
-  background: #fffaeb;
-  color: #7a2e0e;
+  background: light-dark(#fffaeb, #231f13);
+  color: light-dark(#7a2e0e, #fda484);
   font-weight: 600;
 }
 
@@ -561,12 +559,12 @@
   right: -28px;
   left: 52px;
   height: 2px;
-  background: #c9d8e4;
+  background: light-dark(#c9d8e4, #222f3a);
 }
 
 .ground-steps__title {
   margin: 0 0 6px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 18px;
   font-weight: 700;
@@ -574,7 +572,7 @@
 
 .ground-steps__text {
   margin: 0;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
 }
 
 .ground-handoff {
@@ -582,13 +580,13 @@
   margin: 36px 0 32px;
   padding: 16px 20px;
   border-radius: 12px;
-  background: #fff;
+  background: var(--et-surface);
   color: var(--et-ink);
   font-size: 15.5px;
 }
 
 .ground-handoff strong {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
 }
 
 .ground-editorial {

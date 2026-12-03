@@ -1,10 +1,9 @@
-// Navigation menu: dropdowns, the mobile menu and the current-page highlight.
 (function () {
   'use strict';
 
   document.documentElement.classList.add('et-js');
+  var navScript = document.currentScript ? document.currentScript.src : window.location.href.replace(/[^/]*$/, 'js/nav.js');
 
-  // Keep in sync with the mobile breakpoint in css/styles.css.
   var MOBILE_QUERY = '(max-width: 67.49em)';
   var HOVER_CLOSE_DELAY = 160;
 
@@ -31,15 +30,11 @@
       var menu = document.getElementById(trigger.getAttribute('aria-controls'));
       var inMenu = !!(menu && menu.querySelector('[aria-current="page"]'));
       trigger.classList.toggle('is-current', inMenu);
-      // The word next to the arrow (Destinations, Tickets...) is highlighted on its own page and
-      // on the pages of its list (the four seasons for Destinations).
       var parent = trigger.parentElement.querySelector('.et-nav__link--parent');
       if (parent) parent.classList.toggle('is-current', inMenu || parent.getAttribute('aria-current') === 'page');
     });
   }
 
-  // Shows "My account" instead of "Log in" when the visitor is logged in. When the site is
-  // opened without the server there is nothing to ask, so the link stays as "Log in".
   function updateAccountLink(header) {
     var link = header.querySelector('[data-account-link]');
     if (!link || window.location.protocol === 'file:') return;
@@ -47,8 +42,9 @@
       .then(function (response) { return response.ok ? response.json() : null; })
       .then(function (result) {
         if (!result || !result.user) return;
-        link.textContent = result.user.role === 'admin' ? 'Dashboard' : 'My account';
-        link.setAttribute('href', result.user.role === 'admin' ? 'admin.html' : 'account.html');
+        var role = result.user.role;
+        link.textContent = role === 'admin' ? 'Dashboard' : role === 'provider' ? 'My business' : 'My account';
+        link.setAttribute('href', role === 'admin' ? 'admin.html' : role === 'provider' ? 'provider.html' : 'account.html');
         markActive(header);
       })
       .catch(function () {});
@@ -76,7 +72,6 @@
 
     function setMenu(trigger, open, byHover) {
       trigger.setAttribute('aria-expanded', String(open));
-      // Remember hover-opened menus so the click that usually follows a hover doesn't close them.
       if (open && byHover) trigger.dataset.hoverOpen = 'true';
       else delete trigger.dataset.hoverOpen;
     }
@@ -198,9 +193,19 @@
     updateAccountLink(header);
   }
 
+  function loadHeaderSearch() {
+    if (!document.querySelector('[data-et-header]') || document.querySelector('script[data-header-search-script]')) return;
+    var script = document.createElement('script');
+    script.src = new URL('header-search.js', navScript).href;
+    script.async = true;
+    script.dataset.headerSearchScript = '';
+    document.head.appendChild(script);
+  }
+
   function initSite() {
     ensureMainTarget();
     initNav();
+    loadHeaderSearch();
     if (typeof window.initSite === 'function') window.initSite();
   }
 
@@ -211,7 +216,6 @@
   }
 })();
 
-// Optional enhancement: fetched after load, only for a precise desktop pointer.
 (function () {
   var source = new URL('cursor.js', document.currentScript.src).href;
   var capable = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)');

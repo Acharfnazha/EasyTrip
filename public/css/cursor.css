@@ -1,4 +1,3 @@
-/* Loaded only by the optional desktop cursor module, after the page loads. */
 .et-cursor {
   --et-cursor-ready: 1;
   position: fixed;
@@ -12,7 +11,6 @@
   pointer-events: none !important;
 }
 
-/* JS adds this only after CSS loads and the cursor has a real mouse position. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html.et-cursor-active,
   html.et-cursor-active * {
@@ -47,9 +45,9 @@
   width: 5px;
   height: 5px;
   margin: -2.5px;
-  border: 1px solid rgba(20, 79, 106, .75);
+  border: 1px solid light-dark(rgba(20, 79, 106, .75), rgba(93, 148, 178, 0.75));
   border-radius: 50%;
-  background: #f2fbff;
+  background: light-dark(#f2fbff, #152127);
   transition: transform 160ms ease;
 }
 
@@ -61,14 +59,14 @@
   margin: -14px;
   border: 1px solid rgba(83, 159, 190, .65);
   border-radius: 50%;
-  background: rgba(157, 214, 236, .05);
+  background: light-dark(rgba(157, 214, 236, .05), rgba(0, 57, 76, 0.05));
   box-shadow: 0 0 12px rgba(110, 194, 225, .08);
   transition: transform 180ms ease, background-color 180ms ease;
 }
 
 .et-cursor[data-kind="button"] .et-cursor__ring::before {
   transform: scale(1.4);
-  background: rgba(157, 214, 236, .10);
+  background: light-dark(rgba(157, 214, 236, .10), rgba(0, 57, 76, 0.1));
 }
 
 .et-cursor[data-kind="link"] .et-cursor__ring::before,
@@ -85,7 +83,7 @@
   height: 12px;
   margin: -6px;
   border-radius: 50%;
-  background: radial-gradient(circle, #8dcde5, transparent 70%);
+  background: radial-gradient(circle, light-dark(#8dcde5, #003d50), transparent 70%);
   opacity: 0;
 }
 
@@ -110,8 +108,7 @@
   left: 0;
   width: 200px;
   height: 200px;
-  /* A static, low-opacity gradient; only its transform changes on movement. */
-  background: radial-gradient(circle, rgba(157, 214, 236, .10), transparent 70%);
+  background: radial-gradient(circle, light-dark(rgba(157, 214, 236, .10), rgba(0, 57, 76, 0.1)), transparent 70%);
 }
 
 @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce), (forced-colors: active) {

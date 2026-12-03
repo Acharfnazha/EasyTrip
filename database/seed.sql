@@ -1,25 +1,7 @@
--- EasyTrip database: sample data
--- Run this file after schema.sql.
---
--- Destinations, hotels and chalets are the same content shown on the website
--- (names, prices, descriptions and image paths from hotels.html and chalets.html).
--- Users, bookings, tickets, inquiries and their replies are made-up test data.
---
--- Test accounts (for local testing only):
---   admin@example.com         password: Admin@123
---   lara.haddad@example.com   password: Customer@123  (same for the other customers)
-
 SET NAMES utf8mb4;
 USE easytrip_db;
 
-
--- ---------------------------------------------------------------------------
--- users
--- ---------------------------------------------------------------------------
 INSERT INTO users (user_id, first_name, last_name, email, password_hash, role, created_at) VALUES
-  (1, 'EasyTrip', 'Admin', 'admin@example.com',
-   '$2b$10$aN2VrxAodl7fdy.UHgMcce0LHRQ.x9XUgeMN4ESwYmzNxwOyrk9gi',
-   'admin', '2026-09-20 09:00:00'),
   (2, 'Lara', 'Haddad', 'lara.haddad@example.com',
    '$2b$10$2r.xCx5XOu4JEWmgKGKXvuboWJHTw6eXyHSNmiabuENM5xAAnCAze',
    'customer', '2026-09-28 14:12:00'),
@@ -36,12 +18,7 @@ INSERT INTO users (user_id, first_name, last_name, email, password_hash, role, c
    '$2b$10$2r.xCx5XOu4JEWmgKGKXvuboWJHTw6eXyHSNmiabuENM5xAAnCAze',
    'customer', '2026-10-27 16:22:00');
 
-
--- ---------------------------------------------------------------------------
--- destinations
--- ---------------------------------------------------------------------------
 INSERT INTO destinations (dest_id, name, season, country) VALUES
-  -- winter
   (1, 'Switzerland', 'winter', 'Switzerland'),
   (2, 'Zermatt', 'winter', 'Switzerland'),
   (3, 'Vienna', 'winter', 'Austria'),
@@ -63,7 +40,6 @@ INSERT INTO destinations (dest_id, name, season, country) VALUES
   (19, 'Al Wakra', 'winter', 'Qatar'),
   (20, 'Phuket', 'winter', 'Thailand'),
   (21, 'Canada', 'winter', 'Canada'),
-  -- spring
   (22, 'Kyoto', 'spring', 'Japan'),
   (23, 'Seoul', 'spring', 'South Korea'),
   (24, 'Paris', 'spring', 'France'),
@@ -75,7 +51,6 @@ INSERT INTO destinations (dest_id, name, season, country) VALUES
   (30, 'Baakline', 'spring', 'Lebanon'),
   (31, 'Deir el Qamar', 'spring', 'Lebanon'),
   (32, 'Netherlands', 'spring', 'Netherlands'),
-  -- summer
   (33, 'Maldives', 'summer', 'Maldives'),
   (34, 'Santorini', 'summer', 'Greece'),
   (35, 'Provence', 'summer', 'France'),
@@ -96,7 +71,6 @@ INSERT INTO destinations (dest_id, name, season, country) VALUES
   (50, 'Italy', 'summer', 'Italy'),
   (51, 'Spain', 'summer', 'Spain'),
   (52, 'Costa Rica', 'summer', 'Costa Rica'),
-  -- autumn
   (53, 'New York', 'autumn', 'USA'),
   (54, 'Berlin', 'autumn', 'Germany'),
   (55, 'Tuscany', 'autumn', 'Italy'),
@@ -106,12 +80,7 @@ INSERT INTO destinations (dest_id, name, season, country) VALUES
   (59, 'Canada', 'autumn', 'Canada'),
   (60, 'Croatia', 'autumn', 'Croatia');
 
-
--- ---------------------------------------------------------------------------
--- accommodations: 27 hotels, then 27 chalets
--- ---------------------------------------------------------------------------
 INSERT INTO accommodations (acc_id, dest_id, name, type, category, setting, price, description, image, image_alt) VALUES
-  -- hotels
   (1, 33, 'The Royal Grand Resort', 'hotel', NULL, NULL, 350.00,
    'Overwater bungalows and villas set above a clear lagoon, designed with privacy in mind.',
    'assets/images/hotels/hotel-1.webp',
@@ -220,7 +189,6 @@ INSERT INTO accommodations (acc_id, dest_id, name, type, category, setting, pric
    'A coastal resort between mountains and the Arabian Sea, close to beaches and diving spots.',
    'assets/images/hotels/hotel-27.webp',
    'Curved beachfront hotel beside a sandy beach'),
-  -- chalets
   (28, 9, 'Mountain Top Cabin', 'chalet', 'Cabin', 'mountain', 280.00,
    'A cabin among snowy pine trees, a cosy base for skiing and winter walks.',
    'assets/images/chalets/chalet-1.webp',
@@ -330,10 +298,6 @@ INSERT INTO accommodations (acc_id, dest_id, name, type, category, setting, pric
    'assets/images/chalets/chalet-27.webp',
    'Glass-walled cabin deck overlooking a lake');
 
-
--- ---------------------------------------------------------------------------
--- Lebanon: 15 more stays (7 hotels, 8 chalets), each in a different town
--- ---------------------------------------------------------------------------
 INSERT INTO destinations (dest_id, name, season, country) VALUES
   (61, 'Jounieh', 'summer', 'Lebanon'),
   (62, 'Tyre', 'summer', 'Lebanon'),
@@ -413,28 +377,19 @@ INSERT INTO accommodations (acc_id, dest_id, name, type, category, setting, pric
    'assets/images/stays/chalet-garden.webp',
    'Wooden house with a flower garden below green mountains');
 
-
--- ---------------------------------------------------------------------------
--- bookings
--- total_price = number of nights x the price per night
--- ---------------------------------------------------------------------------
 INSERT INTO bookings (booking_id, user_id, acc_id, start_date, end_date, travelers, total_price, status, created_at) VALUES
-  (1, 2, 28, '2026-12-20', '2026-12-24', 2, 1120.00, 'confirmed', '2026-10-02 10:15:00'),  -- Mountain Top Cabin
-  (2, 2, 22, '2027-02-12', '2027-02-14', 2, 440.00, 'pending', '2026-10-30 19:02:00'),  -- Beirut Waterfront Suites
-  (3, 3, 44, '2027-01-08', '2027-01-11', 2, 2100.00, 'confirmed', '2026-10-05 21:47:00'),  -- Finnish Glass Igloo
-  (4, 3, 6, '2027-04-02', '2027-04-08', 1, 1890.00, 'pending', '2026-10-24 08:33:00'),  -- Kyoto Garden Retreat
-  (5, 3, 28, '2027-01-15', '2027-01-18', 2, 840.00, 'confirmed', '2026-10-25 13:10:00'),  -- Mountain Top Cabin
-  (6, 4, 4, '2027-04-15', '2027-04-19', 2, 1800.00, 'confirmed', '2026-10-12 17:20:00'),  -- The Parisian Palace
-  (7, 4, 32, '2027-01-22', '2027-01-25', 4, 1050.00, 'cancelled', '2026-10-14 12:00:00'),  -- Cedars Ski Resort Chalet
-  (8, 5, 21, '2027-07-01', '2027-07-08', 2, 1890.00, 'pending', '2026-10-20 09:45:00'),  -- Bali Oceanfront Villa
-  (9, 5, 29, '2027-06-10', '2027-06-13', 3, 660.00, 'confirmed', '2026-10-21 15:30:00'),  -- The Jbeil Beachfront Home
-  (10, 6, 48, '2027-03-05', '2027-03-07', 2, 430.00, 'confirmed', '2026-10-28 11:18:00'),  -- Desert Oasis Tent
-  (11, 6, 7, '2027-06-20', '2027-06-25', 2, 2550.00, 'pending', '2026-11-01 18:55:00');  -- Santorini Sun Suites
+  (1, 2, 28, '2026-12-20', '2026-12-24', 2, 1120.00, 'confirmed', '2026-10-02 10:15:00'),
+  (2, 2, 22, '2027-02-12', '2027-02-14', 2, 440.00, 'pending', '2026-10-30 19:02:00'),
+  (3, 3, 44, '2027-01-08', '2027-01-11', 2, 2100.00, 'confirmed', '2026-10-05 21:47:00'),
+  (4, 3, 6, '2027-04-02', '2027-04-08', 1, 1890.00, 'pending', '2026-10-24 08:33:00'),
+  (5, 3, 28, '2027-01-15', '2027-01-18', 2, 840.00, 'confirmed', '2026-10-25 13:10:00'),
+  (6, 4, 4, '2027-04-15', '2027-04-19', 2, 1800.00, 'confirmed', '2026-10-12 17:20:00'),
+  (7, 4, 32, '2027-01-22', '2027-01-25', 4, 1050.00, 'cancelled', '2026-10-14 12:00:00'),
+  (8, 5, 21, '2027-07-01', '2027-07-08', 2, 1890.00, 'pending', '2026-10-20 09:45:00'),
+  (9, 5, 29, '2027-06-10', '2027-06-13', 3, 660.00, 'confirmed', '2026-10-21 15:30:00'),
+  (10, 6, 48, '2027-03-05', '2027-03-07', 2, 430.00, 'confirmed', '2026-10-28 11:18:00'),
+  (11, 6, 7, '2027-06-20', '2027-06-25', 2, 2550.00, 'pending', '2026-11-01 18:55:00');
 
-
--- ---------------------------------------------------------------------------
--- tickets
--- ---------------------------------------------------------------------------
 INSERT INTO tickets (ticket_id, user_id, type, origin, destination, trip_type, depart_date, return_date, travelers, seat_class, status, created_at) VALUES
   (1, 2, 'flight', 'Beirut', 'Paris', 'round', '2027-04-10', '2027-04-20', 2, 'economy', 'confirmed', '2026-10-06 09:20:00'),
   (2, 3, 'flight', 'Beirut', 'Helsinki', 'round', '2027-01-07', '2027-01-12', 2, 'business', 'confirmed', '2026-10-05 22:05:00'),
@@ -445,10 +400,6 @@ INSERT INTO tickets (ticket_id, user_id, type, origin, destination, trip_type, d
   (7, 6, 'bus', 'Amman', 'Aqaba', 'round', '2027-03-04', '2027-03-08', 2, 'premium', 'confirmed', '2026-10-28 11:40:00'),
   (8, 6, 'train', 'Cairo', 'Aswan', 'oneway', '2027-02-20', NULL, 1, 'sleeper', 'pending', '2026-11-02 17:15:00');
 
-
--- ---------------------------------------------------------------------------
--- inquiries (user_id is NULL when the visitor has no account)
--- ---------------------------------------------------------------------------
 INSERT INTO inquiries (inquiry_id, user_id, name, email, phone, topic, message, status, created_at) VALUES
   (1, 2, 'Lara Haddad', 'lara.haddad@example.com', '+961 70 000 001', 'stays',
    'Is the Mountain Top Cabin suitable for a family with two small children?',
@@ -466,24 +417,14 @@ INSERT INTO inquiries (inquiry_id, user_id, name, email, phone, topic, message, 
    'The price filter on the chalets page was hard to use on my phone.',
    'new', '2026-11-02 08:27:00');
 
-
--- ---------------------------------------------------------------------------
--- inquiry_replies: the admin's answers (Lara's question was answered, then closed)
--- ---------------------------------------------------------------------------
 INSERT INTO inquiry_replies (reply_id, inquiry_id, admin_id, message, created_at) VALUES
-  (1, 1, 1, 'Yes. The cabin has two bedrooms, a fenced garden and a cot on request. '
+  (1, 1, NULL, 'Yes. The cabin has two bedrooms, a fenced garden and a cot on request. '
      'Ask for the ground-floor room so the children are close to the living room.',
    '2026-10-02 09:10:00');
 
-
--- ---------------------------------------------------------------------------
--- credit_transactions: the admin gave two customers some credit to book with
--- (users.credit is the balance, so it is set to the same amounts)
--- The bookings above were made before credit existed, so they have no payment row.
--- ---------------------------------------------------------------------------
 INSERT INTO credit_transactions (transaction_id, user_id, type, amount, balance_after, booking_id, admin_id, note, created_at) VALUES
-  (1, 2, 'top_up', 1500.00, 1500.00, NULL, 1, 'Welcome credit', '2026-11-03 10:00:00'),
-  (2, 3, 'top_up', 800.00, 800.00, NULL, 1, 'Welcome credit', '2026-11-03 10:05:00');
+  (1, 2, 'top_up', 1500.00, 1500.00, NULL, NULL, 'Welcome credit', '2026-11-03 10:00:00'),
+  (2, 3, 'top_up', 800.00, 800.00, NULL, NULL, 'Welcome credit', '2026-11-03 10:05:00');
 
 UPDATE users SET credit = 1500.00 WHERE user_id = 2;
 UPDATE users SET credit = 800.00 WHERE user_id = 3;

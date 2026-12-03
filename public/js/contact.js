@@ -1,10 +1,6 @@
-// Contact form: checks each field, then sends the message to the server (POST /api/inquiries),
-// which checks it again and saves it for the admin. A logged-in user's message is linked to the
-// account, and the admin's reply appears on the account page.
 (function () {
   'use strict';
 
-  // Keep these in step with the maxlength attributes in contact.html.
   var LIMITS = { name: 120, email: 190, phone: 40, message: 2000 };
   var ORDER = ['name', 'email', 'phone', 'topic', 'message'];
   var COUNT_WARNING = 200;
@@ -61,7 +57,6 @@
     var accountNote = card.querySelector('[data-account-note]');
     var submitButton = form.querySelector('[data-contact-submit]');
 
-    // Links from other pages can choose a topic, e.g. contact.html?topic=stays
     var topic = new URLSearchParams(window.location.search).get('topic');
     if (topic && fields.topic.querySelector('option[value="' + CSS.escape(topic) + '"]:not([disabled])')) {
       fields.topic.value = topic;
@@ -86,8 +81,6 @@
       return message;
     }
 
-    // While a button is being pressed, skip blur validation: a new error message would
-    // shift the layout and the click could miss the button.
     var pressingButton = false;
     form.addEventListener('pointerdown', function (event) {
       if (event.target.closest('button')) pressingButton = true;
@@ -143,7 +136,6 @@
 
     var updateCount = initCounter(fields.message);
 
-    // A logged-in user: fill in the name and email, and say where the reply will appear.
     var accountUser = null;
     function fillFromAccount() {
       if (!accountUser) return;
@@ -215,7 +207,6 @@
       }
 
       if (!response.ok) {
-        // 400: the server found a mistake the browser missed; show it under the field, like ours.
         if (result.fields) {
           var serverProblems = [];
           ORDER.forEach(function (name) {
@@ -229,14 +220,13 @@
             return;
           }
         }
-        // 429: too many messages in a short time, or another problem.
         showSendError(result.error || "Your message couldn't be sent. Please try again.");
         return;
       }
 
       form.reset();
       ORDER.forEach(function (name) { delete fields[name].dataset.edited; });
-      fillFromAccount(); // A logged-in user keeps their name and email in the form.
+      fillFromAccount();
       if (updateCount) updateCount(false);
       if (success) {
         if (successText && result.message) successText.textContent = result.message;
@@ -246,7 +236,6 @@
     });
   }
 
-  // Screen readers hear the character count only near the limit, not on every key press.
   function initCounter(textarea) {
     var count = document.querySelector('[data-message-count]');
     var announcer = document.querySelector('[data-count-announcer]');

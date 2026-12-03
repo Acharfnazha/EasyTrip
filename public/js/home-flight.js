@@ -1,4 +1,3 @@
-// Decorative entrance only: let the page load and paint before starting it.
 (function () {
   const flight = document.querySelector('.home-flight');
   if (!flight) return;
@@ -11,7 +10,6 @@
 
   function start() {
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      // Skip restored/scrolled pages and background tabs; never start on scroll.
       if (motion.matches || document.hidden || window.scrollY > 0) {
         flight.remove();
         return;
@@ -27,7 +25,6 @@
         if (event.target === flight.lastElementChild.previousElementSibling) finish();
       });
       flight.hidden = false;
-      // Also clean up if animation events are unavailable or interrupted.
       window.setTimeout(finish, 4700);
     }));
   }

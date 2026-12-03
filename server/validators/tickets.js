@@ -1,36 +1,25 @@
-// Checks a ticket before it is bought (the flight and bus & train planners, public/js/flight.js
-// and public/js/bus-train.js), and the filters of the admin's tickets list. The browser checks
-// the same rules, but anyone can skip the browser.
 import { readText, readPositiveInt, isRealDate, isoDate, today } from "./common.js";
 import { FARES } from "../utils/fares.js";
 import { STATUSES } from "./bookings.js";
 
-// The same values as the ENUMs in database/schema.sql.
 export const TYPES = ["flight", "bus", "train"];
 const TRIP_TYPES = ["round", "oneway"];
 
-const PLACE_MAX = 80; // The same as the origin and destination columns.
-const MAX_TRAVELERS = 9; // The same limit as the CHECK rule in the tickets table.
+const PLACE_MAX = 80;
+const MAX_TRAVELERS = 9;
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
 
-// "Beirut", "beirut " and "Béirut" are the same place: no accents, single spaces, small letters.
-// The database compares the two columns the same way (its collation ignores capitals and
-// accents), so its CHECK rule "origin <> destination" never disagrees with this.
 function plainPlace(text) {
   return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
-// The last day a ticket can leave: one year from today.
 function lastDepartDate() {
   const date = new Date();
   date.setFullYear(date.getFullYear() + 1);
   return isoDate(date);
 }
 
-// The ticket form: { type, origin, destination, tripType, departDate, returnDate, travelers,
-// seatClass }. Returns the clean data and one message per wrong field. The price is NOT read
-// from the request: the controller works it out from the fares.
 export function checkTicket(body) {
   const data = {
     type: readText(body.type),
@@ -61,7 +50,6 @@ export function checkTicket(body) {
   else if (data.departDate < today()) errors.departDate = "The departure date can't be in the past.";
   else if (data.departDate > lastDepartDate()) errors.departDate = "The departure date must be within one year from today.";
 
-  // A round trip needs a return date on or after the departure; a one-way trip has none.
   if (data.tripType === "oneway") {
     data.returnDate = null;
   } else if (!isRealDate(data.returnDate)) {
@@ -74,15 +62,13 @@ export function checkTicket(body) {
     errors.travelers = `Choose from 1 to ${MAX_TRAVELERS} travelers.`;
   }
 
-  // The class must be one that this transport has: a bus has no "business".
-  if (!errors.type && !FARES[data.type][data.seatClass]) {
+  if (!errors.type && !Object.hasOwn(FARES[data.type], data.seatClass)) {
     errors.seatClass = "Choose a class for this transport.";
   }
 
   return { data, errors };
 }
 
-// The admin's list: /api/admin/tickets?status=pending&type=flight&q=paris&page=1&limit=10
 export function checkTicketFilters(query) {
   const data = {
     status: readText(query.status),

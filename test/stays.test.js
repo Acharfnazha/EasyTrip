@@ -1,5 +1,3 @@
-// Tests of the stays search's filters (GET /api/stays): the season, and the dates that keep only
-// the stays free on every night between them. Run them with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkStayFilters } from "../server/validators/stays.js";

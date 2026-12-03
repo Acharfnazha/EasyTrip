@@ -1,6 +1,3 @@
-// Admin page: the destinations. GET /api/admin/destinations gives every destination with its
-// number of stays (there are about 60, so the list is filtered here, not page by page). POST,
-// PUT and DELETE /api/admin/destinations add, edit and delete one.
 (function () {
   'use strict';
 
@@ -23,7 +20,7 @@
   const formError = q('[data-dest-form-error]', dialog);
   const saveButton = q('[data-dest-save]', dialog);
 
-  let all = []; // Every destination, from the server.
+  let all = [];
   let editing = null;
   let opener = null;
 
@@ -56,17 +53,13 @@
     return answer.result.error || fallback;
   }
 
-  // "Göreme" matches "goreme": no accents, no capitals.
   function plain(text) {
     return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   }
 
-  // The stay form (js/admin-stays.js) and the overview read the list again.
   function changed() {
     document.dispatchEvent(new CustomEvent('easytrip:destinations-changed'));
   }
-
-  // ---------- The table ----------
 
   function rowButton(label, destination, extraClass) {
     const button = element('button', 'et-btn et-btn--outline admin-btn' + (extraClass ? ' ' + extraClass : ''));
@@ -82,7 +75,6 @@
     const edit = rowButton('Edit', destination);
     edit.addEventListener('click', function () { openForm(destination, edit); });
     actions.append(edit);
-    // A destination with stays can't be deleted, so it has no Delete button.
     if (destination.stays === 0) {
       const remove = rowButton('Delete', destination, 'admin-btn--danger');
       remove.addEventListener('click', function () { removeOne(destination); });
@@ -139,8 +131,6 @@
     }
     status.focus();
   }
-
-  // ---------- The form ----------
 
   function clearErrors() {
     form.querySelectorAll('[data-error-for]').forEach(function (p) { p.hidden = true; });
@@ -219,7 +209,6 @@
   });
   q('[data-dest-add]').addEventListener('click', function (event) { openForm(null, event.currentTarget); });
 
-  // A stay was added, moved or deleted: the numbers of stays change.
   document.addEventListener('easytrip:admin-ready', load);
   document.addEventListener('easytrip:stays-changed', load);
 })();

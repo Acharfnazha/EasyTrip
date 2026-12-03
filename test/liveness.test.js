@@ -1,11 +1,7 @@
-// Tests of the camera check's rules (public/js/liveness-pose.mjs) on made-up face points: no
-// camera and no browser needed. Run them with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { poseOf, matches, createTracker, STEPS, LIMITS } from "../public/js/liveness-pose.mjs";
 
-// 68 points of a face: the jaw from x = center - half to center + half, and the nose tip moved
-// by noseShift (a share of the face's width) from the middle. Only points 0, 16 and 30 matter.
 function face(center, half, noseShift) {
   const points = Array.from({ length: 68 }, () => ({ x: center, y: 200 }));
   points[0] = { x: center - half, y: 200 };
@@ -35,7 +31,7 @@ test("a small turn is neither straight nor turned", () => {
 });
 
 test("a face too far away doesn't count as looking straight", () => {
-  assert.ok(!matches("straight", poseOf(face(320, 40, 0), IMAGE))); // 80px of 640 = 12.5%
+  assert.ok(!matches("straight", poseOf(face(320, 40, 0), IMAGE)));
 });
 
 test("closer needs a face 30% wider than when looking straight, still facing the camera", () => {
@@ -54,10 +50,10 @@ test("the tracker needs each movement held for a few frames, in order", () => {
   const done = [];
   const feed = (pose, times) => { for (let i = 0; i < times; i++) { const r = tracker.feed(pose); if (r.done) done.push(r.done); } };
 
-  feed(left, 5); // turning first does nothing: the first step is to look straight
+  feed(left, 5);
   assert.deepEqual(done, []);
   feed(straight, LIMITS.holdFrames - 1);
-  feed(null, 1); // a frame without a face starts the count again
+  feed(null, 1);
   feed(straight, LIMITS.holdFrames - 1);
   assert.deepEqual(done, []);
   feed(straight, 1);
@@ -69,7 +65,6 @@ test("the tracker needs each movement held for a few frames, in order", () => {
 });
 
 test("a photo that doesn't move can't finish the check", () => {
-  // A printed photo held up to the camera always gives the same pose.
   const tracker = createTracker();
   const still = poseOf(face(320, 80, 0), IMAGE);
   for (let i = 0; i < 200; i++) tracker.feed(still);

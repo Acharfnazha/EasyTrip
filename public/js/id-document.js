@@ -1,10 +1,3 @@
-// "My account" page: the identity document (a passport, an ID card or a driving licence).
-// Step 1: the type and the photo are sent to POST /api/id-document/scan. The server reads the
-//         photo in memory and never saves it. It reads the document's code if it has one
-//         (passports, most ID cards); otherwise the user types the details (most driving licences).
-// Step 2: the user checks, corrects or types the details, and PUT /api/id-document saves them.
-// The saved details come from GET /api/id-document and can be deleted with DELETE /api/id-document.
-// A good reading is never shown as a verified identity: the details are saved as not verified.
 (function () {
   'use strict';
 
@@ -35,7 +28,33 @@
   const reviewError = q('[data-id-doc-review-error]');
   const saveButton = q('[data-id-doc-save]');
 
-  const FIELDS = ['surname', 'givenNames', 'documentNumber', 'issuingCountry', 'nationality', 'dateOfBirth', 'expiryDate'];
+  const FIELDS = ['surname', 'givenNames', 'documentNumber', 'issuingCountry', 'nationality', 'dateOfBirth', 'expiryDate', 'issueDate'];
+  const REQUIRED = ['surname', 'givenNames', 'documentNumber', 'issuingCountry', 'nationality', 'dateOfBirth', 'expiryDate'];
+  const SOURCE_NAMES = { mrz: 'machine-readable zone', printed: 'printed text', 'printed-tesseract': 'printed text', digits: 'printed digits', region: 'printed digits', inferred: 'guessed from the document' };
+  const percent = function (confidence) { return typeof confidence === 'number' ? ' · confidence ' + Math.round(confidence * 100) + '%' : ''; };
+  const STATUS_NOTES = {
+    extracted: function (state, confidence) {
+      const low = typeof confidence === 'number' && confidence < 0.85;
+      return { kind: low ? 'low' : '', text: 'Read from the ' + (SOURCE_NAMES[state.source] || 'photo') + percent(confidence) + (low ? ' · please check it carefully' : '') };
+    },
+    needs_confirmation: function (state, confidence) {
+      return { kind: 'low', text: 'Read from the photo' + percent(confidence) + ', but please check it: ' + state.reason + '.' };
+    },
+    derived: function () {
+      return { kind: 'low', text: 'Not printed on the card: worked out from the country that issued it. Please confirm it.' };
+    },
+    unreadable: function () {
+      return { kind: 'missing', text: 'Printed on the document, but not readable on this photo: type it exactly as printed, or retake the photo closer and in focus.' };
+    },
+    not_found: function (state, confidence, name) {
+      if (REQUIRED.indexOf(name) === -1) return null;
+      return { kind: 'missing', text: state.reason.charAt(0).toUpperCase() + state.reason.slice(1) + '.' };
+    },
+    on_other_side: function () {
+      return { kind: '', text: 'Usually printed on the back of the card: type it if your card shows it.' };
+    },
+    not_applicable: function () { return null; },
+  };
   const PHOTO_HINTS = {
     passport: 'Show the whole photo page, flat and in good light, with the two code lines at the bottom ' +
       '(letters, numbers and < signs) in focus and without glare.',
@@ -48,8 +67,8 @@
     surname: 'surname', given_names: 'given names', document_number: 'number',
     date_of_birth: 'date of birth', expiry_date: 'expiry date',
   };
-  let current = null; // The saved document, or null.
-  let reviewType = ''; // The type of the document being checked.
+  let current = null;
+  let reviewType = '';
 
   function showMessage(text, kind) {
     message.textContent = text;
@@ -92,16 +111,13 @@
     return li;
   }
 
-  // ---------- Which part is shown ----------
-
-  // The admin's review, in the user's words.
   const REVIEW = {
-    unverified: 'not verified yet', pending: 'waiting for our check', verified: 'verified by EasyTrip',
-    rejected: 'not verified (see below)'
+    unverified: 'not verified yet', processing: 'being checked', pending: 'waiting for a review by our team',
+    info_required: 'more information needed (see below)', verified: 'verified by EasyTrip', rejected: 'not verified (see below)'
   };
 
   function statusText(doc) {
-    const review = REVIEW[doc.status] || 'not verified';
+    const review = (doc.stageLabel ? doc.stageLabel.toLowerCase() : '') || REVIEW[doc.status] || 'not verified';
     if (doc.readMethod === 'machine_code') {
       return 'Read from the code, ' + review +
         (doc.sameAsRead ? '' : ' (you corrected what was read)') +
@@ -131,7 +147,6 @@
     saved.hidden = false;
     upload.hidden = true;
     review.hidden = true;
-    // js/verification.js shows the verification step for this document.
     document.dispatchEvent(new CustomEvent('easytrip:id-doc-changed', { detail: doc }));
   }
 
@@ -155,8 +170,6 @@
     else showUpload(false);
   }
 
-  // ---------- Step 1: read the photo ----------
-
   function showFieldError(field, errorText, text) {
     errorText.textContent = text;
     errorText.hidden = false;
@@ -176,16 +189,23 @@
     [typeError, photoError].forEach(function (p) { p.hidden = true; });
     [typeSelect, photo].forEach(function (field) { field.removeAttribute('aria-invalid'); });
 
-    // A chosen file, or the photo taken with the camera (js/document-camera.js).
     const file = photo.files[0] || upload.cameraPhoto;
     if (!file) {
       showFieldError(photo, photoError, 'Choose a photo of your document.');
       return;
     }
 
+    const consent = upload.elements.consent;
+    if (consent && !consent.checked) {
+      showFieldError(consent, q('[data-id-doc-consent-error]'), 'Please confirm that you agree, so we can read your document.');
+      return;
+    }
     const data = new FormData();
     data.append('documentType', typeSelect.value);
+    data.append('consent', 'true');
     data.append('document', file);
+    const back = upload.elements.back && upload.elements.back.files[0];
+    if (back) data.append('back', back);
     readButton.disabled = true;
     readButton.textContent = 'Reading the document...';
 
@@ -207,13 +227,10 @@
       return;
     }
     if (!response.ok) {
-      // 400: a problem with the type or the file. 422: the photo can't be used (see the message).
-      // 429: too many scans.
       if (result.fields && result.fields.documentType) {
         showFieldError(typeSelect, typeError, result.fields.documentType);
         return;
       }
-      // The photo shows another type of document: choose it, so "Read" can simply be pressed again.
       if (result.reason === 'wrong-type' && result.detectedType && PHOTO_HINTS[result.detectedType]) {
         typeSelect.value = result.detectedType;
         showHint();
@@ -222,13 +239,11 @@
       return;
     }
 
-    upload.reset(); // The browser forgets the chosen file too.
+    upload.reset();
     showReview(result);
   });
 
   uploadCancel.addEventListener('click', backToStart);
-
-  // ---------- Step 2: check (or type), correct and save ----------
 
   function clearReviewErrors() {
     reviewError.hidden = true;
@@ -258,8 +273,6 @@
     ];
   }
 
-  // A document without a code: the details found in its printed text are filled in, the others are
-  // left empty for the user to type.
   function typedChecks(result) {
     const shown = FIELDS.filter(function (name) {
       return !(name === 'nationality' && result.documentType === 'driving_licence');
@@ -277,9 +290,6 @@
     return items;
   }
 
-  // The same date limits as the server (validators/id-document.js): the holder is 18 to 120 years
-  // old, and the document expires between today and 30 years from now. With min and max, the
-  // calendar opens on possible dates only (for the birth date, around 18 years ago, not today).
   function yearsFromToday(years) {
     const date = new Date();
     date.setFullYear(date.getFullYear() + years);
@@ -294,7 +304,52 @@
     review.elements.expiryDate.max = yearsFromToday(30);
   }
 
+  function markField(name, result) {
+    const input = review.elements[name];
+    if (!input) return;
+    let note = input.parentElement.querySelector('.id-doc-conf');
+    if (!note) {
+      note = document.createElement('p');
+      note.className = 'id-doc-conf';
+      input.insertAdjacentElement('afterend', note);
+    }
+    const value = result.details[name];
+    const confidence = result.confidence ? result.confidence[name] : undefined;
+    input.classList.remove('is-low-confidence', 'is-missing');
+    note.hidden = false;
+    const state = result.fieldStatus ? result.fieldStatus[name] : null;
+    if (state && STATUS_NOTES[state.status]) {
+      const shown = STATUS_NOTES[state.status](state, confidence, name);
+      if (!shown) {
+        note.hidden = true;
+        return;
+      }
+      if (shown.kind === 'low') input.classList.add('is-low-confidence');
+      if (shown.kind === 'missing') input.classList.add('is-missing');
+      note.className = 'id-doc-conf' + (shown.kind ? ' id-doc-conf--' + shown.kind : '');
+      note.textContent = shown.text;
+      return;
+    }
+    if (!value) {
+      if (REQUIRED.indexOf(name) === -1 || (name === 'nationality' && result.documentType === 'driving_licence')) {
+        note.hidden = true;
+        return;
+      }
+      input.classList.add('is-missing');
+      note.className = 'id-doc-conf id-doc-conf--missing';
+      note.textContent = 'Not readable on the photo: type it exactly as printed, or retake the photo.';
+      return;
+    }
+    const sure = confidence === undefined ? null : Math.round(confidence * 100);
+    const low = sure !== null && sure < 85;
+    if (low) input.classList.add('is-low-confidence');
+    note.className = 'id-doc-conf' + (low ? ' id-doc-conf--low' : '');
+    note.textContent = 'Read from the ' + (SOURCE_NAMES[result.sources && result.sources[name]] || 'photo') +
+      (sure === null ? '' : ' · confidence ' + sure + '%') + (low ? ' · please check it carefully' : '');
+  }
+
   function showReview(result) {
+    if (result.diagnostics && window.console) console.info('[ID reader diagnostics]', result.diagnostics);
     clearReviewErrors();
     reviewType = result.documentType;
     const typed = result.readMethod === 'typed';
@@ -306,12 +361,15 @@
     numberLabel.textContent = NUMBER_LABELS[reviewType];
     review.elements.documentNumber.maxLength = reviewType === 'passport' ? 9 : 20;
     nationalityField.hidden = reviewType === 'driving_licence';
-    // A passport always has an expiry date; some ID cards and licences have none.
     noExpiryField.hidden = reviewType === 'passport';
     setNoExpiry(false);
     setDateLimits();
 
-    checksList.replaceChildren(...(typed ? typedChecks(result) : codeChecks(result)));
+    FIELDS.forEach(function (name) { markField(name, result); });
+    const summary = typeof result.filled === 'number'
+      ? [listItem(result.filled + ' of ' + result.expectedFields.length + ' required details were read automatically.', result.filled === result.expectedFields.length ? 'ok' : 'warning')]
+      : [];
+    checksList.replaceChildren(...summary, ...(typed ? typedChecks(result) : codeChecks(result)));
     warningsList.replaceChildren(...result.warnings.map(function (text) { return listItem(text, 'warning'); }));
     warningsList.hidden = result.warnings.length === 0;
     reviewNotice.textContent = result.notice;
@@ -329,6 +387,7 @@
     const details = {};
     FIELDS.forEach(function (name) { details[name] = review.elements[name].value; });
     if (reviewType === 'driving_licence') delete details.nationality;
+    if (!details.issueDate) delete details.issueDate;
     details.noExpiry = reviewType !== 'passport' && noExpiry.checked;
 
     saveButton.disabled = true;
@@ -379,7 +438,6 @@
     (first || reviewError).focus();
   });
 
-  // The message under a field goes away when the user changes that field.
   review.addEventListener('input', function (event) {
     const field = event.target;
     if (!field.name || field.getAttribute('aria-invalid') !== 'true') return;
@@ -388,7 +446,6 @@
     if (errorText) errorText.hidden = true;
   });
 
-  // "No expiry date" empties and turns off the expiry date field.
   function setNoExpiry(on) {
     noExpiry.checked = on;
     review.elements.expiryDate.disabled = on;
@@ -405,8 +462,6 @@
     hideMessage();
     backToStart();
   });
-
-  // ---------- The saved details ----------
 
   q('[data-id-doc-rescan]').addEventListener('click', function () {
     hideMessage();
@@ -437,8 +492,6 @@
     message.focus();
   });
 
-  // ---------- Start ----------
-
   async function start() {
     let response;
     let result;
@@ -460,7 +513,6 @@
     }
   }
 
-  // After a selfie, js/verification.js has the document with its new status.
   document.addEventListener('easytrip:id-doc-reviewed', function (event) {
     if (current) {
       current = event.detail;
@@ -468,6 +520,5 @@
     }
   });
 
-  // Start once account.js has checked with the server who is logged in.
   document.addEventListener('easytrip:account-ready', start);
 })();

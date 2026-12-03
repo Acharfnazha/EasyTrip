@@ -1,50 +1,36 @@
-// Reads a photo of an identity document (a passport, an ID card or a driving licence) with OCR
-// (tesseract.js), in two ways:
-//
-// 1. The machine-readable code: the 2 or 3 lines of capitals, digits and "<" signs on a passport's
-//    photo page and on most ID cards (ICAO 9303). The mrz package reads its fields and checks its
-//    check digits.
-// 2. The printed text, in Arabic and English: the words a person reads on the document. It checks
-//    the names read from the code, and, for a document without a code (most driving licences),
-//    the details the user types.
-//
-// What this proves, and what it doesn't: a code that reads well and printed text that matches only
-// show that the photo was read correctly. They do NOT prove that the document is genuine or that
-// it belongs to the person who uploads it.
-//
-// The image only lives in memory: it is never written to the disk, and it is never logged.
 import fs from "fs";
 import path from "path";
 import { createWorker } from "tesseract.js";
 import { parse, states } from "mrz";
 import rootDir from "./path.js";
-import { guessDetails, labelCount, printedLines, textTokens } from "./printed-text.js";
+import { guessDetails, labelCount, printedLines, textTokens, lineKinds, datesIn, westernDigits, sideScores, extraDetails } from "./printed-text.js";
+import { paddleAvailable, readText as paddleReadText, textAngle, MODEL_DIR } from "./ocr/paddle.js";
 
-// The OCR models are installed with npm (@tesseract.js-data/eng and /ara), so the server never
-// downloads anything while it reads a document.
+const ENGINE = (process.env.OCR_ENGINE || "auto").trim().toLowerCase();
+export function printedEngine() {
+  if (ENGINE === "tesseract") return "tesseract";
+  return paddleAvailable() ? "paddle" : "tesseract";
+}
+import sharp from "sharp";
+import { measureQuality, upright, forOcr, cropGray, cropPng, estimateSkew, textSharpness, QUALITY_LIMITS } from "./ocr/image-prep.js";
+import { readFieldRegions, numberLengths } from "./ocr/field-regions.js";
+import { readDigits } from "./ocr/digits.js";
+
 const MODELS = path.join(rootDir, "node_modules", "@tesseract.js-data");
 const MRZ_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<";
 
-// The two kinds of reading, each with its own OCR worker and settings:
-// - code: English only (the code is A to Z, 0 to 9 and "<"). Page segmentation mode "6" = one
-//   block of text.
-// - text: Arabic and English. Mode "3" = find the blocks and lines of the page by itself.
 const READINGS = {
   code: { languages: "eng", settings: { tessedit_char_whitelist: MRZ_CHARACTERS, tessedit_pageseg_mode: "6" } },
   text: { languages: "ara+eng", settings: { tessedit_pageseg_mode: "3" } },
+  words: { languages: "ara+eng", settings: { tessedit_pageseg_mode: "11", preserve_interword_spaces: "1" } },
+  arabicLine: { languages: "ara", settings: { tessedit_pageseg_mode: "7" } },
 };
 
-// A photo with fewer words than this shows no document (or is far too blurry to read). The OCR
-// also "reads" a few words in any photo, so a document must also show a date, or at least 2 of
-// the labels that documents print ("Surname", "Date of birth", "الاسم", ...).
 const MIN_WORDS = 4;
 const MIN_LABELS = 2;
 
-// ---------- The OCR workers (one per kind of reading, reused) ----------
+const CONFIDENCE = { mrzValid: 0.98, mrzInvalid: 0.6, mrzName: 0.95, mrzNameUnconfirmed: 0.7, label: 0.8, inferred: 0.55 };
 
-// tesseract.js reads all the models of a worker from one folder, but npm puts each language in its
-// own package. So the folder with both models is made once, in node_modules/.cache (the usual
-// place for files that tools make from installed packages).
 function modelFolder(languages) {
   const folder = path.join(rootDir, "node_modules", ".cache", "easytrip-ocr");
   fs.mkdirSync(folder, { recursive: true });
@@ -57,9 +43,7 @@ function modelFolder(languages) {
   return folder;
 }
 
-// Starting tesseract takes about a second, so each worker is created the first time and reused.
-// A worker reads one image at a time; other requests wait in its queue.
-const workers = {}; // { code: Promise<worker>, text: Promise<worker> }
+const workers = {};
 
 function getWorker(kind) {
   if (!workers[kind]) {
@@ -71,7 +55,7 @@ function getWorker(kind) {
         return worker;
       })
       .catch((error) => {
-        delete workers[kind]; // Try again on the next request.
+        delete workers[kind];
         throw error;
       });
   }
@@ -84,7 +68,6 @@ async function recognise(kind, image, output) {
   return data;
 }
 
-// Stops the workers (used by the tests, so Node can exit).
 export async function closeDocumentReader() {
   const started = Object.values(workers);
   for (const kind of Object.keys(workers)) delete workers[kind];
@@ -94,31 +77,19 @@ export async function closeDocumentReader() {
   }
 }
 
-// ---------- Finding the code lines ----------
-
-// An OCR line as code characters only: no spaces, capitals.
 function clean(text) {
   return text.toUpperCase().replace(/[^A-Z0-9<]/g, "");
 }
 
-// In runs of "<", the OCR often reads K, L or C instead, or adds them (they look alike when
-// small). The two repairs below use each line's fixed layout to put the "<" back.
-
-// A line that ends with a name or an optional field, after a fixed head: once the name ends, the
-// line is only "<" filler. That filler (from its first "<") is rewritten as "<", and the line gets
-// its exact length.
 function repairEnd(text, headLength, length) {
   const head = text.slice(0, headLength);
   let rest = text.slice(headLength);
-  const filler = rest.match(/<[<KLC]*$/); // The first "<" after which there is only filler.
+  const filler = rest.match(/<[<KLC]*$/);
   if (filler && filler[0].length >= 3) rest = rest.slice(0, filler.index);
   if (head.length < headLength || rest.length > length - headLength) return null;
   return head + rest.padEnd(length - headLength, "<");
 }
 
-// A line with numbers: a fixed part (number, dates, codes and their check digits), an optional
-// field that is mostly filler, and the last check digit(s). A missed or extra "<" can only be in
-// the optional field, so only that part is repaired.
 function repairMiddle(text, fixedLength, optionalLength, tailLength) {
   if (text.length < fixedLength + tailLength) return null;
   const fixed = text.slice(0, fixedLength);
@@ -130,24 +101,18 @@ function repairMiddle(text, fixedLength, optionalLength, tailLength) {
   return fixed + optional + tail;
 }
 
-// The three ICAO 9303 formats: their lines, repaired to their exact layout.
 const REPAIRS = {
-  TD3: (a, b) => [repairEnd(a, 5, 44), repairMiddle(b, 28, 14, 2)], // passport: 2 lines of 44
-  TD2: (a, b) => [repairEnd(a, 5, 36), repairMiddle(b, 28, 7, 1)], // some ID cards: 2 lines of 36
-  TD1: (a, b, c) => [repairMiddle(a, 15, 15, 0), repairMiddle(b, 18, 11, 1), repairEnd(c, 0, 30)], // ID cards: 3 of 30
+  TD3: (a, b) => [repairEnd(a, 5, 44), repairMiddle(b, 28, 14, 2)],
+  TD2: (a, b) => [repairEnd(a, 5, 36), repairMiddle(b, 28, 7, 1)],
+  TD1: (a, b, c) => [repairMiddle(a, 15, 15, 0), repairMiddle(b, 18, 11, 1), repairEnd(c, 0, 30)],
 };
 
-// Where each field is in each format: [line, start, end]. Used when the mrz package can't give a
-// value (for example a country code with a misread letter), and for the names (see below).
 const POSITIONS = {
   TD3: { number: [1, 0, 9], nationality: [1, 10, 13], birth: [1, 13, 19], expiry: [1, 21, 27], names: [0, 5, 44] },
   TD2: { number: [1, 0, 9], nationality: [1, 10, 13], birth: [1, 13, 19], expiry: [1, 21, 27], names: [0, 5, 36] },
   TD1: { number: [0, 5, 14], nationality: [1, 15, 18], birth: [1, 0, 6], expiry: [1, 8, 14], names: [2, 0, 30] },
 };
 
-// Looks at the OCR lines for a code. Returns { type, lines } with the repaired lines, or null.
-// A code's first line starts with the document's letter (P, I, A, C or V) and has "<" in it.
-// Junk read in the filler can make a line longer, so the lengths have some margin.
 function findMachineReadableZone(ocrLines) {
   const lines = ocrLines.map((line) => clean(line.text)).filter((text) => text.length >= 26);
   const between = (text, min, max) => text.length >= min && text.length <= max;
@@ -155,8 +120,6 @@ function findMachineReadableZone(ocrLines) {
     const zoneLines = REPAIRS[type](...found);
     return zoneLines.every(Boolean) ? { type, lines: zoneLines } : null;
   };
-
-  // An ID card's three lines of 30 (TD1): the second one starts with the date of birth.
   for (let i = lines.length - 3; i >= 0; i--) {
     const [a, b, c] = lines.slice(i, i + 3);
     if (/^[IAC]/.test(a) && a.includes("<") && /^\d{6}/.test(b) && c.includes("<") &&
@@ -165,8 +128,6 @@ function findMachineReadableZone(ocrLines) {
       if (zone) return zone;
     }
   }
-  // Two lines. The second one holds the numbers and has little filler, so its length tells a
-  // passport (44) from an ID card (36).
   for (let i = lines.length - 2; i >= 0; i--) {
     const [a, b] = lines.slice(i, i + 2);
     if (!/^[PIACV]/.test(a) || !a.includes("<") || a.length < 30) continue;
@@ -177,16 +138,11 @@ function findMachineReadableZone(ocrLines) {
   return null;
 }
 
-// Country codes are letters only, so a digit there is a misread letter (0 = O, 1 = I, ...).
 function lettersOnly(code) {
   const lookalikes = { 0: "O", 1: "I", 2: "Z", 5: "S", 8: "B" };
   return code.replace(/[01258]/g, (digit) => lookalikes[digit]).replace(/</g, "");
 }
 
-// The "<" after the document's letter ("P<", "I<") is sometimes read as "<K": one character too
-// many, which moves the rest of the first line. When the issuing country isn't at its place but
-// is one character later (a known country, or the same as the nationality), that character is
-// removed.
 function fixShiftedFirstLine(line, nationality) {
   const known = (code) => code === nationality || Boolean(states[code]);
   if (/^[A-Z]<[KLC]/.test(line) && !known(line.slice(2, 5)) && known(line.slice(3, 6))) {
@@ -195,9 +151,6 @@ function fixShiftedFirstLine(line, nationality) {
   return line;
 }
 
-// ---------- Turning the fields into details ----------
-
-// Code dates are YYMMDD. A birth year after this year means 19xx; an expiry date is always 20xx.
 function toIsoDate(yymmdd, kind) {
   if (!/^\d{6}$/.test(yymmdd || "")) return "";
   const yy = Number(yymmdd.slice(0, 2));
@@ -215,23 +168,21 @@ const CHECK_DIGIT_LABELS = {
   personalNumberCheckDigit: "personal number",
   compositeCheckDigit: "whole code",
 };
+const CHECK_DIGIT_FIELDS = {
+  documentNumberCheckDigit: "documentNumber", birthDateCheckDigit: "dateOfBirth", expirationDateCheckDigit: "expiryDate",
+};
 
 function todayIso() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-// Reads the code. Returns one of:
-//   { status: "read", documentType, details, checks, nameField }
-//   { status: "no-code" }                no code found, or it can't be read
-//   { status: "unsupported", what }      a code, but not a passport's or an ID card's
 async function readCode(image) {
   const data = await recognise("code", image, { blocks: true, text: false });
   const ocrLines = (data.blocks || []).flatMap((block) => block.paragraphs.flatMap((paragraph) => paragraph.lines));
   const zone = findMachineReadableZone(ocrLines);
   if (!zone) return { status: "no-code" };
 
-  // The code's first letter says what the document is: P = passport; I, A or C = an ID card; V = visa.
   const kind = zone.lines[0][0];
   if (kind === "V") return { status: "unsupported", what: "a visa" };
   const documentType = zone.type === "TD3" ? (kind === "P" ? "passport" : "") : "IAC".includes(kind) ? "id_card" : "";
@@ -244,16 +195,15 @@ async function readCode(image) {
   try {
     result = parse(zone.lines, { autocorrect: true });
   } catch (error) {
-    return { status: "no-code" }; // The lines look like a code, but in no known layout.
+    return { status: "no-code" };
   }
 
-  // Old French ID cards have their own layout (the mrz package reads it): then only its fields are used.
   const positions = result.format === zone.type ? POSITIONS[zone.type] : null;
   const raw = (name) => (positions ? zone.lines[positions[name][0]].slice(positions[name][1], positions[name][2]) : "");
   const fields = result.fields;
-  const failedDigits = result.details
-    .filter((detail) => CHECK_DIGIT_LABELS[detail.field] && !detail.valid)
-    .map((detail) => CHECK_DIGIT_LABELS[detail.field]);
+  const failed = result.details.filter((detail) => CHECK_DIGIT_LABELS[detail.field] && !detail.valid);
+  const failedDigits = failed.map((detail) => CHECK_DIGIT_LABELS[detail.field]);
+  const failedFields = new Set(failed.map((detail) => CHECK_DIGIT_FIELDS[detail.field]).filter(Boolean));
 
   const details = {
     surname: fields.lastName || "",
@@ -263,13 +213,15 @@ async function readCode(image) {
     nationality: positions ? lettersOnly(raw("nationality")) : fields.nationality || "",
     dateOfBirth: toIsoDate(fields.birthDate || raw("birth"), "birth"),
     expiryDate: toIsoDate(fields.expirationDate || raw("expiry"), "expiry"),
+    issueDate: "",
   };
   const countryCodes = [details.issuingCountry, details.nationality].filter(Boolean);
 
   return {
     status: "read",
-    documentType: documentType,
-    details: details,
+    documentType,
+    details,
+    failedFields,
     checks: {
       codeFormat: zone.type,
       checkDigitsValid: failedDigits.length === 0,
@@ -281,24 +233,205 @@ async function readCode(image) {
   };
 }
 
-// ---------- The printed text ----------
+async function readCodeOf(photo) {
+  const first = await readCode(photo.upright);
+  if (first.status !== "no-code") return first;
+  return readCode(photo.ocr.buffer);
+}
 
-async function readPrintedText(image) {
-  const data = await recognise("text", image, { text: true });
-  const text = data.text || "";
+function rowsFromWords(words) {
+  const usable = words
+    .filter((word) => word.text && word.text.trim() && word.bbox)
+    .map((word) => ({
+      text: word.text.trim(), confidence: word.confidence,
+      x0: word.bbox.x0, x1: word.bbox.x1, y0: word.bbox.y0, y1: word.bbox.y1,
+      cy: (word.bbox.y0 + word.bbox.y1) / 2, h: word.bbox.y1 - word.bbox.y0,
+    }))
+    .sort((a, b) => a.cy - b.cy);
+  const rows = [];
+  for (const word of usable) {
+    const row = rows.find((candidate) => Math.abs(candidate.cy - word.cy) < Math.min(candidate.h, word.h) * 0.6);
+    if (row) {
+      row.words.push(word);
+      row.cy = (row.cy * (row.words.length - 1) + word.cy) / row.words.length;
+      row.h = Math.max(row.h, word.h);
+    } else {
+      rows.push({ cy: word.cy, h: word.h, words: [word] });
+    }
+  }
+  for (const row of rows) {
+    row.words.sort((a, b) => a.x0 - b.x0);
+    row.text = row.words.map((word) => word.text).join(" ");
+    row.kinds = lineKinds(row.text);
+  }
+  return rows.sort((a, b) => a.cy - b.cy);
+}
+
+async function readPrintedText(photo) {
+  return printedEngine() === "paddle" ? readPaddleText(photo) : readTesseractText(photo);
+}
+
+async function readPaddleText(photo) {
+  const { lines: found } = await paddleReadText(photo.upright);
+  const scale = photo.ocr.scale;
+  const words = found.map((line) => ({
+    text: line.text,
+    confidence: line.confidence * 100,
+    bbox: { x0: line.x0 * scale, y0: line.y0 * scale, x1: line.x1 * scale, y1: line.y1 * scale },
+  }));
+  const heights = words.map((word) => word.bbox.y1 - word.bbox.y0).sort((a, b) => a - b);
+  const typical = heights.length ? heights[Math.floor(heights.length / 2)] : 0;
+  const rows = rowsFromWords(words.filter((word) => word.bbox.y1 - word.bbox.y0 <= typical * 2.2));
+  const pageText = found.filter((line) => !line.alternate).map((line) => line.text).join("\n");
+  const rowsText = rows.map((row) => row.text).join("\n");
+  const text = [pageText, rowsText].join("\n");
   const lines = printedLines(text);
+  const confidence = found.length ? Math.round((found.reduce((sum, line) => sum + line.confidence, 0) / found.length) * 100) : 0;
   return {
-    text: text,
-    lines: lines,
+    engine: "paddle",
+    paddleLines: found,
+    guessText: rowsText,
+    text,
+    pageText,
+    rowsText,
+    rows,
+    lines,
+    confidence,
     wordCount: lines.flatMap((line) => line.split(" ")).filter((word) => word.length >= 2).length,
-    // A code line read as ordinary text still has several "<" signs.
-    hasCodeLines: text.split("\n").some((line) => /[<«].*[<«]/.test(line) && line.replace(/\s/g, "").length >= 26),
+    hasCodeLines: found.some((line) => /<.*</.test(line.text) && line.text.replace(/\s/g, "").length >= 26),
   };
 }
 
-// A word of the code's name, as the printed text confirms it. A "<" next to it may have been read as
-// an extra K, L or C at its start or end, and a "<" between two names may have been read as one of
-// these letters, joining them ("ANNAKMARIA"). Returns the word(s) printed on the document, or null.
+async function readTesseractText(photo) {
+  const original = await recognise("text", photo.upright, { text: true });
+  const page = await recognise("text", photo.ocr.buffer, { text: true });
+  const sparse = await recognise("words", photo.ocr.buffer, { blocks: true, text: true });
+  const words = (sparse.blocks || []).flatMap((block) => block.paragraphs.flatMap((paragraph) =>
+    paragraph.lines.flatMap((line) => line.words)));
+  const rows = rowsFromWords(words);
+  const text = [original.text || "", page.text || "", rows.map((row) => row.text).join("\n")].join("\n");
+  const lines = printedLines(text);
+  return {
+    engine: "tesseract",
+    text,
+    pageText: [page.text || "", original.text || ""].join("\n"),
+    rowsText: rows.map((row) => row.text).join("\n"),
+    rows,
+    lines,
+    confidence: Math.round(((page.confidence || 0) + (sparse.confidence || 0)) / 2),
+    wordCount: lines.flatMap((line) => line.split(" ")).filter((word) => word.length >= 2).length,
+    hasCodeLines: (page.text || "").split("\n").some((line) => /[<«].*[<«]/.test(line) && line.replace(/\s/g, "").length >= 26),
+  };
+}
+
+const ARABIC_DIGIT = /[٠-٩۰-۹]/;
+const ARABIC_LETTER = /[؀-ۿ]/;
+
+function valueBox(row, imageWidth) {
+  const words = row.words;
+  const isLabel = words.map((word) => lineKinds(word.text).size > 0);
+  if (!isLabel.some(Boolean)) return null;
+  const gap = row.h * 1.6;
+  let grew = true;
+  while (grew) {
+    grew = false;
+    words.forEach((word, i) => {
+      if (isLabel[i] || /[\d٠-٩۰-۹]/.test(word.text)) return;
+      const near = words.some((other, j) => isLabel[j] && (Math.abs(other.x0 - word.x1) < gap || Math.abs(word.x0 - other.x1) < gap));
+      if (near) { isLabel[i] = true; grew = true; }
+    });
+  }
+  const label = words.filter((_, i) => isLabel[i]);
+  const others = words.filter((_, i) => !isLabel[i]);
+  const labelX0 = Math.min(...label.map((w) => w.x0));
+  const labelX1 = Math.max(...label.map((w) => w.x1));
+  const arabic = label.some((word) => ARABIC_LETTER.test(word.text));
+  const pad = row.h * 0.35;
+  const y0 = row.cy - row.h * 0.8;
+  const y1 = row.cy + row.h * 0.8;
+  const side = others.filter((word) => (arabic ? word.x1 <= labelX0 : word.x0 >= labelX1));
+  if (side.length > 0) {
+    const x0 = Math.min(...side.map((w) => w.x0)) - pad;
+    const x1 = Math.max(...side.map((w) => w.x1)) + pad;
+    return arabic ? { x0, x1: Math.min(x1, labelX0 - 2), y0, y1 } : { x0: Math.max(x0, labelX1 + 2), x1, y0, y1 };
+  }
+  return arabic ? { x0: Math.max(0, labelX0 - imageWidth * 0.45), x1: labelX0 - pad, y0, y1 }
+    : { x0: labelX1 + pad, x1: Math.min(imageWidth, labelX1 + imageWidth * 0.45), y0, y1 };
+}
+
+async function rereadDigits(photo, rows) {
+  const wanted = [
+    ["dateOfBirth", (kinds) => kinds.has("birth") && !kinds.has("other")],
+    ["expiryDate", (kinds) => kinds.has("expiry") && !kinds.has("issued")],
+    ["issueDate", (kinds) => kinds.has("issued") && !kinds.has("expiry") && !kinds.has("birth")],
+    ["documentNumber", (kinds) => kinds.has("number") && !kinds.has("birth") && !kinds.has("expiry") && !kinds.has("issued")],
+  ];
+  const results = {};
+  for (const [field, matches] of wanted) {
+    const row = rows.find((candidate) => matches(candidate.kinds));
+    if (!row) continue;
+    const box = valueBox(row, photo.ocr.width);
+    if (!box || box.x1 - box.x0 < 8) continue;
+    const crop = await cropGray(photo.ocr.buffer, box);
+    if (!crop) continue;
+    const reading = readDigits(crop.pixels, crop.width, crop.height, "any");
+    if (!reading || reading.confidence < 0.8) continue;
+    const arabicRow = ARABIC_DIGIT.test(row.text) || reading.script === "arabic";
+    if (field === "documentNumber") {
+      if (reading.digits.length >= 5 && reading.digits.length <= 20) {
+        results[field] = { value: reading.digits, confidence: reading.confidence, arabic: arabicRow };
+      }
+    } else {
+      const date = datesIn(reading.text)[0];
+      if (date) results[field] = { value: date, confidence: reading.confidence, arabic: arabicRow, text: reading.text };
+    }
+  }
+  return results;
+}
+
+async function rereadArabicNames(photo, rows) {
+  const wanted = [
+    ["surname", (kinds) => kinds.has("surname") && !kinds.has("other")],
+    ["givenNames", (kinds) => (kinds.has("givenNames") || (kinds.has("name") && !kinds.has("surname"))) && !kinds.has("other") && !kinds.has("birth")],
+  ];
+  const results = {};
+  for (const [field, matches] of wanted) {
+    const row = rows.find((candidate) => matches(candidate.kinds) && ARABIC_LETTER.test(candidate.text));
+    if (!row) continue;
+    const box = valueBox(row, photo.ocr.width);
+    if (!box || box.x1 - box.x0 < 8) continue;
+    const crop = await cropPng(photo.ocr.buffer, box);
+    if (!crop) continue;
+    const data = await recognise("arabicLine", crop, { text: true });
+    const value = (data.text || "").replace(/[^\p{L}\p{M} '-]/gu, " ").replace(/\s+/g, " ").trim();
+    if (value && ARABIC_LETTER.test(value) && data.confidence >= 80 && value.length <= 50) {
+      results[field] = { value, confidence: Math.round(data.confidence) / 100 };
+    }
+  }
+  return results;
+}
+
+function guessPerSide(printed, sides, documentType) {
+  const order = printed.map((one, index) => index).sort((a, b) => (sides[a] === "back") - (sides[b] === "back"));
+  let merged = null;
+  for (const index of order) {
+    const one = printed[index];
+    const guess = guessDetails(one.guessText !== undefined ? one.guessText : one.rowsText + "\n" + one.pageText, documentType);
+    if (!merged) {
+      merged = guess;
+      continue;
+    }
+    for (const field of Object.keys(guess)) {
+      if (!merged[field] && guess[field] && guess.found[field]) {
+        merged[field] = guess[field];
+        merged.found[field] = guess.found[field];
+      }
+    }
+    if (guess.hasExpiryLabel) Object.defineProperty(merged, "hasExpiryLabel", { value: true, enumerable: false });
+  }
+  return merged || guessDetails("", documentType);
+}
+
 function confirmWord(word, printedWords) {
   const trimmed = [word, word.replace(/^[KLC]/, ""), word.replace(/[KLC]$/, ""), word.replace(/^[KLC]|[KLC]$/g, "")];
   const kept = trimmed.find((option) => option && printedWords.has(option));
@@ -312,19 +445,13 @@ function confirmWord(word, printedWords) {
   return null;
 }
 
-// The names in a code have no check digit, and the OCR often misreads the "<" between them (see
-// confirmWord). The names printed on the document show which reading is right. Then the words are
-// split into surname and given names the way they are printed (most documents print each on its
-// own line).
-// Returns { surname, givenNames }, or null when the printed text doesn't confirm the names.
 function namesFromPrintedText(nameField, lines) {
   const printedWords = new Set(lines.flatMap((line) => line.split(" ")));
   const printed = (phrase) => lines.some((line) => ` ${line} `.includes(` ${phrase} `));
-
   const words = [];
   for (const codeWord of nameField.split(/<+/)) {
-    const word = lettersOnly(codeWord); // Names have no digits: a digit is a misread letter.
-    if (!word || /^[KLC]{1,2}$/.test(word)) continue; // A "<" read as K, L or C on its own.
+    const word = lettersOnly(codeWord);
+    if (!word || /^[KLC]{1,2}$/.test(word)) continue;
     const confirmed = confirmWord(word, printedWords);
     if (!confirmed) return null;
     words.push(...confirmed);
@@ -337,87 +464,432 @@ function namesFromPrintedText(nameField, lines) {
   return null;
 }
 
-// ---------- The main function ----------
+const FIELDS = ["surname", "givenNames", "documentNumber", "issuingCountry", "nationality", "dateOfBirth", "expiryDate"];
 
-// documentType is what the user chose: "passport", "id_card" or "driving_licence".
-// Returns one of:
-//   { status: "read", documentType, details, checks, warnings }   read from the code
-//   { status: "typed", tokens, details, warnings }   no code: the details found in the printed
-//                                           text fill in the form, the user types the rest, and the
-//                                           tokens (see printed-text.js) are what the photo shows
-//   { status: "no-code" }                   a passport whose code can't be read
-//   { status: "unsupported", what }         a code, but of another document (a visa, ...)
-//   { status: "wrong-type", documentType }  the code shows another type than the one chosen
-//   { status: "has-code" }                  a "driving licence" with a passport's or ID card's code
-//   { status: "no-text" }                   no document text on the photo (too few words, and no
-//                                           date or labels)
-export async function readDocument(image, documentType) {
-  // Every passport has a code, and so do most ID cards. The driving licences we accept don't, so a
-  // "driving licence" with a code is a passport or an ID card sent with the wrong type.
-  const code = await readCode(image);
+export function expectedFields(documentType) {
+  return FIELDS.filter((field) => !(documentType === "driving_licence" && field === "nationality"));
+}
+
+const MIN_SKEW = 0.7;
+async function measureTilt(image) {
+  if (printedEngine() === "paddle") {
+    const measured = await textAngle(image);
+    return measured.spread !== null && measured.spread <= 1.5 ? measured.angle : 0;
+  }
+  return -(await estimateSkew(image));
+}
+async function preparePhoto(buffer, angle = 0) {
+  let uprightBuffer = await upright(buffer, angle);
+  let skew = 0;
+  const tilt = await measureTilt(uprightBuffer).catch(() => 0);
+  if (Math.abs(tilt) >= MIN_SKEW) {
+    const turned = await sharp(uprightBuffer).rotate(-tilt, { background: "#ffffff" }).png().toBuffer();
+    const residual = await measureTilt(turned).catch(() => tilt);
+    if (Math.abs(residual) < Math.abs(tilt) / 2) {
+      uprightBuffer = turned;
+      skew = -tilt;
+    }
+  }
+  return { upright: uprightBuffer, ocr: await forOcr(uprightBuffer), skew, tilt };
+}
+
+const QUALITY_WARNINGS = {
+  "low-resolution": "The photo's resolution is low. Move closer, so the document fills the picture.",
+  blurry: "The photo looks blurry. Hold the phone steady and tap the document to focus.",
+  "too-dark": "The photo is too dark. Take it in better light.",
+  overexposed: "The photo is too bright. Avoid direct light on the document.",
+  glare: "There is glare on the document. Tilt it slightly or move away from the light.",
+};
+
+export async function readDocument(images, documentType) {
+  const buffers = (Array.isArray(images) ? images : [images]).filter(Boolean);
+  const quality = await Promise.all(buffers.map((buffer) => measureQuality(buffer).catch(() => null)));
+  let photos = await Promise.all(buffers.map((buffer) => preparePhoto(buffer)));
+
+  let code = { status: "no-code" };
+  for (const [index, photo] of photos.entries()) {
+    const reading = await readCodeOf(photo);
+    if (reading.status !== "no-code") { code = { ...reading, photoIndex: index }; break; }
+  }
+
+  let printed = await Promise.all(photos.map(readPrintedText));
+  await calibrateQuality(quality, photos, printed);
+  const readable = (list) => list.some((one) => one.wordCount >= MIN_WORDS &&
+    (textTokens(one.text).some((token) => token.startsWith("D") && token.includes("-")) || labelCount(one.lines.join("\n")) >= MIN_LABELS));
+
+  let rotated = 0;
+  const allBlurry = quality.every((measured) => measured && measured.problems.includes("blurry"));
+  if (code.status === "no-code" && (documentType === "passport" || !readable(printed)) && !allBlurry) {
+    for (const angle of [90, 270, 180]) {
+      const turned = await Promise.all(buffers.map((buffer) => preparePhoto(buffer, angle)));
+      let turnedCode = { status: "no-code" };
+      for (const photo of turned) {
+        const reading = await readCodeOf(photo);
+        if (reading.status !== "no-code") { turnedCode = reading; break; }
+      }
+      const turnedPrinted = await Promise.all(turned.map(readPrintedText));
+      if (turnedCode.status !== "no-code" || readable(turnedPrinted)) {
+        photos = turned;
+        printed = turnedPrinted;
+        code = turnedCode;
+        rotated = angle;
+        break;
+      }
+    }
+  }
+
   if (documentType === "driving_licence") {
     if (code.status !== "no-code") return { status: "has-code" };
   } else {
     if (code.status === "unsupported") return code;
-    if (code.status === "read" && code.documentType !== documentType) {
-      return { status: "wrong-type", documentType: code.documentType };
-    }
-    if (code.status === "no-code" && documentType === "passport") return { status: "no-code" };
+    if (code.status === "read" && code.documentType !== documentType) return { status: "wrong-type", documentType: code.documentType };
+    if (code.status === "no-code" && documentType === "passport") return { status: "no-code", quality };
   }
 
-  const printed = await readPrintedText(image);
+  const warnings = [];
+
+  const sides = printed.map((one, index) => {
+    const scores = sideScores(one.text);
+    const mrzHere = code.status === "read" && code.photoIndex === index && code.documentType === "id_card";
+    return mrzHere || scores.back > scores.front ? "back" : scores.front > 0 ? "front" : "unknown";
+  });
+  let swapped = false;
+  if (documentType === "id_card" && photos.length === 2 && sides[0] === "back" && sides[1] === "front") {
+    photos = [photos[1], photos[0]];
+    printed = [printed[1], printed[0]];
+    quality.reverse();
+    sides.reverse();
+    if (code.photoIndex !== undefined) code.photoIndex = 1 - code.photoIndex;
+    swapped = true;
+    warnings.push("The front and the back were sent the other way round; they were swapped automatically.");
+  }
+  if (documentType === "id_card" && photos.length === 1 && sides[0] === "back" && code.status !== "read") {
+    warnings.push("This photo looks like the BACK of the card. Add a photo of the front (with your names and date of birth).");
+  }
+  if (documentType === "id_card" && photos.length === 2 && sides[0] === sides[1] && sides[0] !== "unknown") {
+    warnings.push(`Both photos look like the ${sides[0]} of the card. Send one photo of each side.`);
+  }
+
+  const allText = printed.map((one) => one.text).join("\n");
+  const allLines = printed.flatMap((one) => one.lines);
+  for (const [index, measured] of quality.entries()) {
+    for (const problem of (measured && measured.problems) || []) {
+      warnings.push((buffers.length > 1 ? (index === 0 ? "Front: " : "Back: ") : "") + QUALITY_WARNINGS[problem]);
+    }
+  }
+  if (rotated) warnings.push("The photo was sideways or upside down; it was turned automatically.");
+
+  const guessed = guessPerSide(printed, sides, documentType);
+  const digitReads = {};
+  const nameReads = {};
+  for (const [index, photo] of photos.entries()) {
+    const found = await rereadDigits(photo, printed[index].rows);
+    for (const [field, value] of Object.entries(found)) if (!digitReads[field]) digitReads[field] = value;
+    if (code.status !== "read" && printed[index].engine !== "paddle") {
+      const names = await rereadArabicNames(photo, printed[index].rows);
+      for (const [field, value] of Object.entries(names)) if (!nameReads[field]) nameReads[field] = value;
+    }
+  }
+
+  const confidence = {};
+  const sources = {};
+  let details;
+  let checks = null;
+  let status;
 
   if (code.status === "read") {
-    const { details, checks } = code;
-    const names = code.nameField ? namesFromPrintedText(code.nameField, printed.lines) : null;
+    status = "read";
+    details = { ...code.details };
+    checks = code.checks;
+    for (const field of ["documentNumber", "issuingCountry", "nationality", "dateOfBirth", "expiryDate"]) {
+      if (details[field]) {
+        sources[field] = "mrz";
+        confidence[field] = code.failedFields.has(field) ? CONFIDENCE.mrzInvalid : CONFIDENCE.mrzValid;
+      }
+    }
+    const names = code.nameField ? namesFromPrintedText(code.nameField, allLines) : null;
     if (names) {
       details.surname = names.surname;
       details.givenNames = names.givenNames;
     }
     checks.namesMatchPrintedText = Boolean(names);
-
-    const warnings = [];
-    if (!names) {
-      warnings.push(
-        "Check the names carefully: they could not be matched with the names printed on the document, " +
-          "and the sign between names in the code is often read as K or L."
-      );
+    const consistency = [];
+    for (const field of ["documentNumber", "dateOfBirth", "expiryDate"]) {
+      const printedValue = guessed[field] && guessed.found[field] === "label" ? guessed[field] : "";
+      if (code.details[field] && printedValue) {
+        const same = westernDigits(printedValue).replace(/[^0-9A-Z-]/gi, "").toUpperCase() === code.details[field].replace(/[^0-9A-Z-]/gi, "").toUpperCase();
+        consistency.push({ field, mrz: code.details[field], printed: printedValue, same });
+      }
     }
+    checks.consistency = consistency;
+    if (consistency.some((item) => !item.same)) {
+      warnings.push("The machine-readable zone and the printed text disagree on " + consistency.filter((i) => !i.same).map((i) => i.field).join(", ") + ". Check these details.");
+    }
+    for (const field of ["surname", "givenNames"]) {
+      if (details[field]) {
+        sources[field] = "mrz";
+        confidence[field] = names ? CONFIDENCE.mrzName : CONFIDENCE.mrzNameUnconfirmed;
+      }
+    }
+    for (const field of ["nationality", "issueDate", "expiryDate"]) {
+      if (!details[field] && (guessed[field] || digitReads[field])) {
+        const digit = digitReads[field];
+        details[field] = digit && (digit.arabic || !guessed[field]) ? digit.value : guessed[field];
+        sources[field] = digit && details[field] === digit.value ? "digits" : "printed";
+        confidence[field] = digit && details[field] === digit.value ? digit.confidence : CONFIDENCE.label;
+      }
+    }
+    if (!names) warnings.push("Check the names carefully: they could not be matched with the names printed on the document.");
     if (!checks.checkDigitsValid) {
-      warnings.push(
-        `Some characters were probably misread: the check digits don't match (${checks.failedCheckDigits.join(", ")}). ` +
-          "The photo may be blurry or have glare. Check every detail carefully, or take a sharper photo."
-      );
+      warnings.push(`Some characters were probably misread: the check digits don't match (${checks.failedCheckDigits.join(", ")}). ` +
+        "Check every detail carefully, or take a sharper photo.");
     }
-    if (!checks.countryCodesRecognised) {
-      warnings.push("A country code is not a recognised country code. Check the issuing country and the nationality.");
-    }
+    if (!checks.countryCodesRecognised) warnings.push("A country code is not a recognised country code. Check the issuing country and the nationality.");
     if (checks.expired) warnings.push(`This document expired on ${details.expiryDate}, so it can't be saved.`);
-    if (!details.dateOfBirth) warnings.push("The date of birth could not be read. Type it in.");
-    if (!details.expiryDate) {
-      warnings.push(documentType === "passport"
-        ? "The expiry date could not be read. Type it in."
-        : "No expiry date could be read. Type it in, or choose \"No expiry date\" if the card has none.");
+  } else {
+    const tokens = textTokens(allText);
+    const hasDate = tokens.some((token) => token.startsWith("D") && token.includes("-")) || Object.keys(digitReads).length > 0;
+    const looksLikeDocument = hasDate || labelCount(allLines.join("\n")) >= MIN_LABELS;
+    const wordCount = printed.reduce((sum, one) => sum + one.wordCount, 0);
+    if (wordCount < MIN_WORDS || !looksLikeDocument) return { status: "no-text", quality };
+
+    status = "typed";
+    details = { ...guessed };
+    for (const field of ["surname", "givenNames"]) {
+      if (details[field] && details[field].split(/\s+/).some((word) => /[A-Za-z]/.test(word) && ARABIC_LETTER.test(word))) {
+        details[field] = "";
+        delete guessed.found[field];
+      }
     }
-    if (!details.nationality) warnings.push("The nationality is not in this code. Type it in.");
-
-    return { status: "read", documentType, details, checks, warnings };
+    for (const [field, how] of Object.entries(guessed.found)) {
+      sources[field] = how === "label" ? "printed" : "inferred";
+      confidence[field] = how === "label" ? CONFIDENCE.label : CONFIDENCE.inferred;
+    }
+    const paddle = printed[0] && printed[0].engine === "paddle";
+    const paddleConfidence = (value) => {
+      const digits = westernDigits(String(value)).replace(/\D/g, "");
+      const parts = digits.length === 8 && /^\d{4}-\d{2}-\d{2}$/.test(value) ? [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6)] : [digits];
+      let best = 0;
+      for (const one of printed) {
+        for (const row of one.rows) {
+          const rowDigits = westernDigits(row.text).replace(/\D/g, "");
+          if (parts.every((part) => rowDigits.includes(part))) {
+            const numeric = row.words.filter((word) => /[\d٠-٩۰-۹]/.test(word.text));
+            if (numeric.length) best = Math.max(best, Math.min(...numeric.map((word) => word.confidence / 100)));
+          }
+        }
+      }
+      return best;
+    };
+    for (const [field, digit] of Object.entries(digitReads)) {
+      const disagree = paddle && details[field] && details[field] !== digit.value && digit.confidence > paddleConfidence(details[field]);
+      if (!details[field] || sources[field] === "inferred" || (!paddle && digit.arabic) || disagree) {
+        details[field] = digit.value;
+        sources[field] = "digits";
+        confidence[field] = digit.confidence;
+      }
+    }
+    for (const [field, name] of Object.entries(nameReads)) {
+      if (!details[field] || ARABIC_LETTER.test(details[field])) {
+        details[field] = name.value;
+        sources[field] = "printed";
+        confidence[field] = Math.max(name.confidence, CONFIDENCE.label);
+      }
+    }
+    if (printed.some((one) => one.hasCodeLines)) {
+      warnings.push("This photo seems to have a machine-readable code, but it couldn't be read. A sharper photo of the side with the code lets us read the details for you.");
+    }
+    if (!details.expiryDate && !guessed.hasExpiryLabel && documentType !== "passport") {
+      warnings.push('No expiry date was found on the photo. If your document has none, tick "No expiry date"; otherwise type it as printed.');
+    }
   }
 
-  // No code was read: a driving licence, or an ID card without a code.
-  const tokens = textTokens(printed.text);
-  const hasDate = tokens.some((token) => token.startsWith("D") && token.includes("-")); // "D1995-04-12"
-  const looksLikeDocument = hasDate || labelCount(printed.lines.join("\n")) >= MIN_LABELS;
-  if (printed.wordCount < MIN_WORDS || !looksLikeDocument) return { status: "no-text" };
-
-  const warnings = [];
-  if (printed.hasCodeLines) {
-    warnings.push(
-      "This photo seems to have a machine-readable code, but it couldn't be read. A sharper photo of " +
-        "the side with the code lets the server read the details for you."
-    );
+  const regionPass = { ran: false };
+  const digitsOf = (value) => westernDigits(String(value)).replace(/\D/g, "");
+  if (status === "typed" && printed[0] && printed[0].engine === "paddle") {
+    const lengths = numberLengths(details.issuingCountry, documentType);
+    if (details.documentNumber && lengths && !lengths.includes(digitsOf(details.documentNumber).length)) {
+      regionPass.rejected = { documentNumber: `the number read had ${digitsOf(details.documentNumber).length} digits; this card's has ${lengths.join(" or ")}` };
+      details.documentNumber = "";
+      delete sources.documentNumber;
+      delete confidence.documentNumber;
+    }
+    const need = ["dateOfBirth", "documentNumber"].filter((field) => !details[field]);
+    const index = sides.indexOf("front") >= 0 ? sides.indexOf("front") : 0;
+    if (need.length && photos[index]) {
+      const regions = await readFieldRegions(photos[index].upright, {
+        baseLines: printed[index].paddleLines || [], need, documentType, country: details.issuingCountry,
+      }).catch((error) => ({ fields: {}, attempts: [], error: error.message }));
+      Object.assign(regionPass, { ran: true, photo: index, ...regions });
+      for (const [field, found] of Object.entries(regions.fields || {})) {
+        if (found.value && !details[field]) {
+          details[field] = found.value;
+          sources[field] = "region";
+          confidence[field] = found.status === "extracted" ? found.confidence : Math.min(found.confidence, 0.6);
+        }
+      }
+    }
   }
-  // The details found by their labels fill in the form; the user types the rest.
-  const details = guessDetails(printed.text, documentType);
-  return { status: "typed", tokens, details, warnings };
+
+  let fallbackText = "";
+  const stillMissing = () => expectedFields(documentType).filter((field) => !details[field] && !(field === "expiryDate" && !guessed.hasExpiryLabel));
+  if (status === "typed" && printed[0] && printed[0].engine === "paddle" && stillMissing().length > 0) {
+    const fallback = await Promise.all(photos.map((photo) => readTesseractText(photo)));
+    fallbackText = fallback.map((one) => one.text).join("\n");
+    const second = guessPerSide(fallback, sides, documentType);
+    for (const [index, photo] of photos.entries()) {
+      const names = await rereadArabicNames(photo, fallback[index].rows);
+      for (const [field, name] of Object.entries(names)) {
+        if (!details[field] && second[field] && ARABIC_LETTER.test(second[field])) {
+          second[field] = name.value;
+          second.found[field] = "label";
+        }
+      }
+    }
+    for (const field of stillMissing()) {
+      if (second[field] && second.found[field]) {
+        details[field] = second[field];
+        sources[field] = second.found[field] === "label" ? "printed-tesseract" : "inferred";
+        confidence[field] = second.found[field] === "label" ? CONFIDENCE.label * 0.9 : CONFIDENCE.inferred;
+      }
+    }
+  }
+
+  const todayText = todayIso();
+  const birthYear = Number((details.dateOfBirth || "").slice(0, 4));
+  const thisYear = Number(todayText.slice(0, 4));
+  const implausible = [];
+  if (details.dateOfBirth && (details.dateOfBirth > todayText || birthYear < thisYear - 120)) implausible.push("dateOfBirth");
+  if (details.issueDate && (details.issueDate > todayText || (details.dateOfBirth && details.issueDate <= details.dateOfBirth))) implausible.push("issueDate");
+  if (details.expiryDate && details.issueDate && details.expiryDate <= details.issueDate) implausible.push("expiryDate");
+  for (const field of implausible) {
+    details[field] = "";
+    delete confidence[field];
+    delete sources[field];
+  }
+  if (implausible.length) warnings.push("A date read on the photo was not possible and was left empty: please type it as printed.");
+  const lengths = numberLengths(details.issuingCountry, documentType);
+  if (status === "typed" && details.documentNumber && lengths && !lengths.includes(digitsOf(details.documentNumber).length)) {
+    regionPass.rejected = { ...(regionPass.rejected || {}), documentNumber: "the number read has the wrong number of digits for this card" };
+    details.documentNumber = "";
+    delete confidence.documentNumber;
+    delete sources.documentNumber;
+  }
+  if (status === "typed" && details.documentNumber && /^[\d٠-٩۰-۹\s]+$/.test(details.documentNumber)) {
+    details.documentNumber = westernDigits(details.documentNumber).replace(/\s/g, "");
+  }
+
+  const tokens = new Set(textTokens(allText + "\n" + fallbackText));
+  for (const digit of Object.values(digitReads)) {
+    tokens.add(/^\d{4}-\d{2}-\d{2}$/.test(digit.value) ? "D" + digit.value : westernDigits(digit.value));
+  }
+  for (const found of Object.values(regionPass.fields || {})) {
+    if (found.value) tokens.add(/^\d{4}-\d{2}-\d{2}$/.test(found.value) ? "D" + found.value : found.value);
+  }
+
+  const missing = expectedFields(documentType).filter((field) => !details[field]);
+  const fieldStatus = fieldStatuses({ details, sources, confidence, documentType, sides, regionPass, guessed, printed, code });
+  for (const [field, info] of Object.entries(fieldStatus)) {
+    if (info.status === "needs_confirmation" && details[field] && (field === "documentNumber" || field === "dateOfBirth")) {
+      warnings.push(`Check the ${FIELD_NAMES[field]} carefully: ${info.reason}.`);
+    }
+  }
+  if (missing.some((field) => !(field === "expiryDate" && fieldStatus.expiryDate.status === "not_found"))) {
+    warnings.push("Some details could not be read reliably and were left empty: please type them exactly as printed, or retake the photo.");
+  }
+  for (const field of Object.keys(confidence)) confidence[field] = Math.round(confidence[field] * 100) / 100;
+
+  return {
+    status,
+    documentType,
+    details,
+    checks,
+    warnings,
+    confidence,
+    sources,
+    missing,
+    quality,
+    rotated,
+    ocrConfidence: Math.round(printed.reduce((sum, one) => sum + one.confidence, 0) / Math.max(printed.length, 1)),
+    engine: printed[0] ? printed[0].engine : "tesseract",
+    sides,
+    swapped,
+    extra: extraDetails(allLines.length ? printed.flatMap((one) => one.text.split("\n")) : []),
+    tokens: [...tokens],
+    fieldStatus,
+    diagnostics: process.env.NODE_ENV === "production" ? undefined : {
+      engine: printed[0] ? printed[0].engine : "tesseract",
+      models: printedEngine() === "paddle"
+        ? { folder: MODEL_DIR, detection: "PP-OCRv5 mobile det (ONNX)", recognition: "PP-OCRv5 Arabic + English mobile rec (ONNX)", mrz: "Tesseract mrz + mrz package" }
+        : { printed: "Tesseract.js", mrz: "Tesseract mrz + mrz package" },
+      photos: photos.map((photo, index) => ({ side: sides[index], tiltMeasured: photo.tilt, turnedBy: photo.skew, quality: quality[index] })),
+      regionPass: regionPass.ran ? {
+        photo: regionPass.photo, ms: regionPass.ms, lines: regionPass.lines, attempts: regionPass.attempts, error: regionPass.error,
+        fields: Object.fromEntries(Object.entries(regionPass.fields || {}).map(([k, v]) => [k, { status: v.status, reason: v.reason, region: v.region, confidence: v.confidence, votes: v.votes, readings: v.readings }])),
+      } : null,
+      rejected: regionPass.rejected || null,
+      fallbackUsed: Boolean(fallbackText),
+    },
+  };
+}
+
+const FIELD_NAMES = { documentNumber: "card number", dateOfBirth: "date of birth", expiryDate: "expiry date", issueDate: "issue date", surname: "surname", givenNames: "given names", nationality: "nationality", issuingCountry: "issuing country" };
+
+function fieldStatuses({ details, sources, confidence, documentType, sides, regionPass, guessed, printed, code }) {
+  const statuses = {};
+  const labelSeen = (kind) => printed.some((one) => (one.rows || []).some((row) => row.kinds && row.kinds.has(kind)));
+  const kindOf = { surname: "surname", givenNames: "givenNames", documentNumber: "number", dateOfBirth: "birth", expiryDate: "expiry", issueDate: "issued", nationality: "nationality" };
+  for (const field of [...FIELDS, "issueDate"]) {
+    const value = details[field];
+    const source = sources[field];
+    const sure = confidence[field];
+    const region = regionPass.fields && regionPass.fields[field];
+    if (field === "nationality" && documentType === "driving_licence") {
+      statuses[field] = { status: "not_applicable", reason: "a driving licence doesn't show a nationality" };
+    } else if (value) {
+      if (source === "region" && region) {
+        statuses[field] = { status: region.status, reason: region.reason, source };
+      } else if (field === "nationality" && source === "inferred") {
+        statuses[field] = { status: "derived", reason: "not printed as such: taken from the country that issued the card", source };
+      } else if (source === "inferred") {
+        statuses[field] = { status: "needs_confirmation", reason: "worked out from the document, not read next to its label", source };
+      } else if (sure !== undefined && sure < 0.8) {
+        statuses[field] = { status: "needs_confirmation", reason: "read with low confidence", source };
+      } else {
+        statuses[field] = { status: "extracted", reason: source === "mrz" ? "read from the machine-readable zone" : "read next to its printed label", source };
+      }
+    } else if (region) {
+      statuses[field] = { status: region.status === "not_found" ? "not_found" : "unreadable", reason: region.reason };
+    } else if (regionPass.rejected && regionPass.rejected[field]) {
+      statuses[field] = { status: "unreadable", reason: regionPass.rejected[field] };
+    } else if (field === "issueDate" && documentType === "id_card" && code.status !== "read" && !sides.includes("back")) {
+      statuses[field] = { status: "on_other_side", reason: "usually printed on the back of the card, which wasn't sent" };
+    } else if (kindOf[field] && labelSeen(kindOf[field])) {
+      statuses[field] = { status: "unreadable", reason: "its label was found, but the value could not be read" };
+    } else if (field === "expiryDate" && !(guessed && guessed.hasExpiryLabel)) {
+      statuses[field] = { status: "not_found", reason: "no expiry date was found on the photo; if the document has none, tick \"No expiry date\"" };
+    } else {
+      statuses[field] = { status: "not_found", reason: "not found on the photo" };
+    }
+  }
+  return statuses;
+}
+
+const TEXT_SHARPNESS = 1.2;
+const READABILITY = 0.8;
+async function calibrateQuality(quality, photos, printed) {
+  for (const [index, measured] of quality.entries()) {
+    const lines = printed[index] && printed[index].paddleLines;
+    if (!measured || !lines) continue;
+    const texty = lines.filter((line) => !line.alternate && (line.text.match(/\p{L}/gu) || []).length >= 3).sort((a, b) => b.confidence - a.confidence);
+    if (texty.length < 3) continue;
+    const confidences = texty.map((line) => line.confidence).sort((a, b) => a - b);
+    measured.readability = Math.round(confidences[Math.floor(confidences.length / 2)] * 100) / 100;
+    measured.textSharpness = await textSharpness(photos[index].upright, texty).catch(() => null);
+    const softText = measured.textSharpness !== null && measured.textSharpness < TEXT_SHARPNESS;
+    const blurry = measured.sharpness < QUALITY_LIMITS.minSharpness && (softText || measured.readability < READABILITY);
+    measured.problems = measured.problems.filter((problem) => problem !== "blurry");
+    if (blurry) measured.problems.push("blurry");
+    measured.ok = measured.problems.length === 0;
+  }
 }

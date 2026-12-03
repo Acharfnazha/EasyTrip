@@ -1,13 +1,10 @@
-// Login and register forms: checks each field in the browser, then sends the form to the server.
-// The server checks everything again (server/validators/auth.js).
 (function () {
   'use strict';
 
   const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  // Where each role goes after logging in.
   function homeFor(user) {
-    return user.role === 'admin' ? 'admin.html' : 'account.html';
+    return user.role === 'admin' ? 'admin.html' : user.role === 'provider' ? 'provider.html' : 'account.html';
   }
 
   function connectionProblem() {
@@ -27,7 +24,6 @@
     });
     form.noValidate = true;
 
-    // Passwords are not trimmed, because a space can be part of a password.
     function valueOf(name) {
       const value = fields[name].value;
       return name === 'password' || name === 'confirmPassword' ? value : value.trim();
@@ -79,7 +75,6 @@
       errorBox.focus();
     }
 
-    // The error under a field appears when leaving it, and goes away while it is being fixed.
     Object.keys(fields).forEach(function (name) {
       const input = fields[name];
       input.addEventListener('input', function () {
@@ -99,7 +94,8 @@
         firstName: valueOf('firstName'),
         lastName: valueOf('lastName'),
         email: valueOf('email'),
-        password: valueOf('password')
+        password: valueOf('password'),
+        accountType: (form.querySelector('[name="accountType"]:checked') || {}).value || 'customer'
       };
     }
 
@@ -137,13 +133,11 @@
 
       if (response.ok) {
         if (type === 'login') {
-          // The password is right, but the user isn't logged in yet: the server emailed a
-          // code. js/login-code.js shows the form that asks for it.
           setBusy(false);
           fields.password.value = '';
           document.dispatchEvent(new CustomEvent('easytrip:code-step', { detail: result }));
         } else {
-          window.location.href = 'login.html?registered=1';
+          window.location.href = result.needsCode ? 'login.html?step=code' : 'login.html?registered=1';
         }
         return;
       }
@@ -164,7 +158,6 @@
     });
   }
 
-  // Someone who is already logged in doesn't need these forms.
   async function goHomeIfLoggedIn() {
     if (window.location.protocol === 'file:') return;
     try {
@@ -172,7 +165,6 @@
       const result = await response.json();
       if (result.user) window.location.replace(homeFor(result.user));
     } catch (err) {
-      // No server: stay on the page. The form explains the problem when it is sent.
     }
   }
 

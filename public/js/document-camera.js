@@ -1,9 +1,3 @@
-// "My account" page, identity document step: on a phone or a tablet, the document can be
-// photographed with the back camera, inside a see-through outline of the chosen document (its
-// shape, the photo box, the lines of text and, for a passport, the two code lines at the bottom).
-// The user lines their document up with the outline and takes the photo; the photo is cropped to
-// the outline and read like an uploaded one (js/id-document.js sends it to /api/id-document/scan).
-// On a computer this part stays hidden: the user uploads a photo of the document instead.
 (function () {
   'use strict';
 
@@ -23,18 +17,13 @@
   const typeSelect = form.elements.documentType;
   const fileInput = form.elements.document;
 
-  const MAX_WIDTH = 2400; // big enough for the code lines to be read, small enough to send quickly
+  const MAX_WIDTH = 3200;
   const SVG = 'http://www.w3.org/2000/svg';
 
-  // A phone or a tablet: a touch screen as the main pointer, and a camera the page can use.
   const canUseCamera = window.matchMedia('(pointer: coarse)').matches &&
     Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   if (!canUseCamera) return;
   box.hidden = false;
-
-  // ---------- The outlines ----------
-  // Each is drawn in a box of 1000 units wide; the height follows the document's real shape:
-  // a passport's photo page is 125 x 88 mm, an ID card and a driving licence 85.6 x 54 mm.
 
   const SHAPES = {
     passport: {
@@ -72,9 +61,7 @@
     frame.style.aspectRatio = shape.ratio;
     const svg = el('svg', { viewBox: '0 0 1000 ' + height, class: 'doc-cam__guide' });
 
-    // The title band at the top.
     svg.append(el('rect', { x: 50, y: 50, width: 560, height: 34, rx: 8, class: 'doc-cam__fill' }));
-    // The photo box, with the shape of a head and shoulders.
     const p = shape.photo;
     svg.append(el('rect', { x: p.x, y: p.y, width: p.w, height: p.h, rx: 14, class: 'doc-cam__line doc-cam__dashed' }));
     const cx = p.x + p.w / 2;
@@ -83,11 +70,9 @@
       d: 'M' + (p.x + p.w * 0.12) + ' ' + (p.y + p.h) + ' Q' + cx + ' ' + (p.y + p.h * 0.52) + ' ' + (p.x + p.w * 0.88) + ' ' + (p.y + p.h),
       class: 'doc-cam__line'
     }));
-    // The lines of text next to the photo.
     shape.lines.forEach(function (line) {
       svg.append(el('rect', { x: line[0], y: line[1], width: line[2], height: 20, rx: 10, class: 'doc-cam__fill' }));
     });
-    // A passport's two code lines at the bottom: where the server reads the details from.
     if (shape.code) {
       const top = height - 150;
       svg.append(el('rect', { x: 35, y: top, width: 930, height: 120, rx: 12, class: 'doc-cam__line doc-cam__dashed' }));
@@ -101,11 +86,8 @@
     say.textContent = shape.say;
   }
 
-  // ---------- The camera ----------
-
   let stream = null;
 
-  // While the camera is open, the form's own "Read the document" button is hidden (css/auth.css).
   function cameraOpen(open) {
     form.classList.toggle('is-camera', open);
   }
@@ -124,9 +106,8 @@
     startButton.hidden = true;
     cameraOpen(true);
     try {
-      // The back camera, in high resolution: the code lines are small.
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } },
         audio: false
       });
     } catch (err) {
@@ -151,9 +132,6 @@
     error.hidden = false;
   }
 
-  // The part of the camera's picture inside the outline (with a small margin), as a JPG.
-  // The video fills the stage like "object-fit: cover", so the outline's place on the screen is
-  // turned back into the camera's pixels.
   function capture() {
     const stageBox = stage.getBoundingClientRect();
     const frameBox = frame.getBoundingClientRect();
@@ -196,15 +174,13 @@
     q('[data-doc-cam-use]').focus();
   });
 
-  // The photo becomes the form's photo, and the form is sent: the same reading as an upload.
   q('[data-doc-cam-use]').addEventListener('click', function () {
-    form.cameraPhoto = photoFile; // js/id-document.js uses it when no file was chosen
+    form.cameraPhoto = photoFile;
     try {
       const files = new DataTransfer();
       files.items.add(photoFile);
       fileInput.files = files.files;
     } catch (err) {
-      // An older browser: js/id-document.js reads form.cameraPhoto instead.
     }
     preview.hidden = true;
     startButton.hidden = false;
@@ -221,11 +197,9 @@
     startButton.focus();
   });
 
-  // Another document type: another outline.
   typeSelect.addEventListener('change', function () {
     if (!view.hidden) drawOutline();
   });
-  // A file chosen by hand replaces the camera's photo.
   fileInput.addEventListener('change', function () {
     if (fileInput.files.length && fileInput.files[0] !== photoFile) form.cameraPhoto = null;
   });

@@ -1,12 +1,8 @@
-// Hotels and chalets listings. The stays come from the server: GET /api/stays does the search,
-// the filters, the sorting and the pages (server/controllers/stays.js). This script only sends
-// the form values, shows the cards it gets back, adds the next page for "Show more", and opens
-// the details dialog. The booking form inside the dialog is js/booking.js.
 (function () {
   'use strict';
 
   const ANNOUNCE_DELAY = 400;
-  const TYPING_DELAY = 300; // Wait until the visitor stops typing or sliding before asking the server.
+  const TYPING_DELAY = 300;
   const WIDE_QUERY = '(min-width: 64em)';
 
   function capitalise(text) {
@@ -24,7 +20,6 @@
     const priceOutput = q('[data-price-output]');
     const setting = q('[data-filter="setting"]');
     const sort = q('[data-filter="sort"]');
-    // The Stays page's search card also has a type, a season, dates and guests.
     const typeField = q('[data-filter="type"]');
     const season = q('[data-filter="season"]');
     const start = q('[data-filter="start"]');
@@ -44,21 +39,18 @@
     const quickButtons = root.querySelectorAll('[data-quick-filter]');
     if (!grid || !template) return;
 
-    // A page for one type (data-listing-type), or the type chosen in the search card.
     const fixedType = root.dataset.listingType || '';
     const noun = root.dataset.listingNoun || 'result';
     const plural = function (n) { return n + ' ' + noun + (n === 1 ? '' : 's'); };
 
-    let page = 0; // The last page shown.
-    let limit = 0; // Cards per page: 9 on wide screens, 6 on small ones, fixed for one search.
+    let page = 0;
+    let limit = 0;
     let total = 0;
     let totalPages = 0;
-    let requestNumber = 0; // Only the answer to the newest request is shown.
+    let requestNumber = 0;
     let typingTimer = null;
     let announceTimer = null;
 
-    // The address of one page of results, for example
-    // /api/stays?type=chalet&q=Lebanon&setting=mountain&maxPrice=300&sort=price-asc&page=1&limit=9
     function apiAddress(pageNumber) {
       const params = new URLSearchParams();
       const type = typeField ? typeField.value : fixedType;
@@ -71,8 +63,6 @@
         params.set('end', dates.end);
       }
       if (setting && setting.value) params.set('setting', setting.value);
-      // The slider at its highest value means "any price", so stays added later at a higher price
-      // still appear.
       if (price && price.value !== price.max) params.set('maxPrice', price.value);
       if (sort) params.set('sort', sort.value);
       params.set('page', pageNumber);
@@ -80,17 +70,11 @@
       return '/api/stays?' + params.toString();
     }
 
-    // One card from the template. Every value is set with textContent or a property, so a name
-    // that contains HTML is shown as text and never runs.
-    // ---------- Dates ----------
-
     function todayIso() {
       const d = new Date();
       return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     }
 
-    // The dates to search with, or null when there are none (or they are wrong: the message
-    // under the search card says why).
     function chosenDates() {
       if (!start || !end) return null;
       let problem = '';
@@ -107,8 +91,6 @@
       return start.value && end.value && !problem ? { start: start.value, end: end.value } : null;
     }
 
-    // The search in the page's address (chalets.html?q=Lebanon&start=...), so it can be shared,
-    // and the Back button comes back to the same results. Only on the pages with dates.
     function saveSearch() {
       if (!start) return;
       const params = new URLSearchParams();
@@ -137,7 +119,6 @@
       card.querySelector('[data-card-text]').textContent = stay.description;
       writePrice(card.querySelector('[data-card-price]'), stay);
       if (stay.discount) {
-        // "20% off · Winter sale" above the name.
         const deal = document.createElement('p');
         deal.className = 'lst-card__deal';
         deal.textContent = stay.discount.percent + '% off · ' + stay.discount.name;
@@ -154,8 +135,6 @@
       return card;
     }
 
-    // The price per night, put before "/ night". With a discount: the old price crossed out,
-    // then the new one ("Was $280, now $224" for screen readers).
     function writePrice(target, stay) {
       if (!stay.discount) {
         target.prepend('$' + stay.price + ' ');
@@ -173,7 +152,6 @@
       target.prepend(was, old, now, ' $' + stay.discount.price + ' ');
     }
 
-    // "Cabin · Mountain" for chalets. Screen readers hear "Cabin, Mountain".
     function fillMeta(element, stay) {
       element.textContent = '';
       if (stay.type === 'hotel' && typeField) {
@@ -235,9 +213,6 @@
       if (errorBox) errorBox.hidden = false;
     }
 
-    // Asks the server for a page of stays.
-    // more = false: a new search (new filters), so the list starts again at page 1.
-    // more = true: "Show more", so the next page is added under the cards already shown.
     async function load(more, options) {
       const thisRequest = ++requestNumber;
       if (!more) limit = window.matchMedia(WIDE_QUERY).matches ? 9 : 6;
@@ -259,7 +234,6 @@
         return null;
       }
 
-      // An older request can answer after a newer one. Its cards would be out of date.
       if (thisRequest !== requestNumber) return null;
 
       if (errorBox) errorBox.hidden = true;
@@ -295,7 +269,6 @@
       if (priceOutput && price) priceOutput.textContent = '$' + price.value;
     }
 
-    // Typing and sliding wait a little; the other fields search at once.
     function filtersChanged(waitForTyping) {
       clearTimeout(typingTimer);
       showPrice();
@@ -311,7 +284,6 @@
 
     root.querySelectorAll('[data-listing-enhance]').forEach(function (el) { el.hidden = false; });
 
-    // The Stays page's finer filters: open on a computer, folded behind "Filters" on a phone.
     const moreFilters = q('[data-more-filters]');
     if (moreFilters && window.matchMedia(WIDE_QUERY).matches) moreFilters.open = true;
 
@@ -322,13 +294,12 @@
         filtersChanged(false);
       });
       form.addEventListener('input', function (e) {
-        // The guests don't change the results (they go to the booking form), so only the address is updated.
         if (e.target === guests) { saveSearch(); return; }
         if (e.target.tagName !== 'SELECT' && e.target.type !== 'date') filtersChanged(true);
       });
       form.addEventListener('change', function (e) {
         if (e.target.type === 'date') filtersChanged(false);
-        if (e.target === guests) saveSearch(); // after a typed number was kept between 1 and 9
+        if (e.target === guests) saveSearch();
       });
       form.addEventListener('change', function (e) {
         if (e.target.tagName === 'SELECT') filtersChanged(false);
@@ -360,14 +331,12 @@
     if (moreButton) {
       moreButton.addEventListener('click', async function () {
         const newCards = await load(true);
-        // Move the focus to the first new card, so keyboard users continue from there.
         if (newCards && newCards.length > 0) {
           newCards[0].querySelector('[data-listing-details]').focus();
         }
       });
     }
 
-    // The details dialog is filled from the stay that the list already received.
     let opener = null;
     function openDetails(stay, button) {
       if (!dialog || typeof dialog.showModal !== 'function') return;
@@ -389,7 +358,6 @@
       }
       opener = button;
       dialog.showModal();
-      // js/booking.js listens for this, and prepares the booking form for this stay.
       dialog.dispatchEvent(new CustomEvent('easytrip:stay-opened', { detail: stay }));
     }
 
@@ -406,8 +374,6 @@
       });
     }
 
-    // Links from other pages, and the home page's search, fill the search card, for example
-    // stays.html?q=Lebanon&start=2027-01-18&end=2027-01-20&guests=2 or stays.html?season=summer
     const linked = new URLSearchParams(window.location.search);
     [['q', search], ['type', typeField], ['season', season], ['start', start], ['end', end], ['guests', guests], ['setting', setting]].forEach(function (pair) {
       const value = linked.get(pair[0]);

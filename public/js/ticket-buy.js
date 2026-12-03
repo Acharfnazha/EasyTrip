@@ -1,8 +1,3 @@
-// Flight and bus & train pages: buying the ticket of the summary with credit. The planner
-// (js/flight.js or js/bus-train.js) checks the form and shows the summary; then it sends the
-// event "easytrip:plan-ready" with the ticket. This script shows the sample fare, what it
-// leaves of the user's credit, and the "Buy with my credit" button.
-// The server works out the real price and checks everything again (POST /api/tickets).
 (function () {
   'use strict';
 
@@ -18,14 +13,13 @@
   const creditRow = q('[data-buy-credit-row]');
   const leftRow = q('[data-buy-left-row]');
 
-  let ticket = null; // The ticket of the summary, as the server expects it.
-  let fares = null; // The sample fares, from the server.
-  let discount = null; // This customer's discount on tickets today ({ name, percent }), or null.
-  let user = null; // The logged-in user (with their credit), or null for a visitor.
-  let stale = false; // true when the form changed after the summary was made.
-  let planNumber = 0; // Only the answers for the newest summary are used.
+  let ticket = null;
+  let fares = null;
+  let discount = null;
+  let user = null;
+  let stale = false;
+  let planNumber = 0;
 
-  // "$560" for a whole amount, "$1,000.50" with cents.
   function money(amount) {
     const digits = Number.isInteger(amount) ? 0 : 2;
     return '$' + amount.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -50,20 +44,16 @@
     }
   }
 
-  // The price of the whole ticket: the fare for one traveler going one way, times the
-  // travelers, times 2 for a round trip. The server uses the same rule (utils/fares.js).
   function fullPriceOf(plan) {
     const fare = fares[plan.type] ? fares[plan.type][plan.seatClass] : 0;
     return fare * plan.travelers * (plan.tripType === 'round' ? 2 : 1);
   }
 
-  // What is paid: the full price, less the discount (in cents, half a cent up, like the server).
   function totalOf(plan) {
     const full = fullPriceOf(plan);
     return discount ? Math.round(full * (100 - discount.percent)) / 100 : full;
   }
 
-  // Shows the price, the credit and the right button for who is looking at the page.
   function draw() {
     const fare = fares[ticket.type][ticket.seatClass];
     const total = totalOf(ticket);
@@ -94,7 +84,6 @@
       showStatus('Log in to buy this ticket. Tickets are paid with the credit on your account.');
       return;
     }
-    // Buying needs a verified identity (the server checks it again).
     if (user.verificationRequired && !user.idVerified) {
       creditRow.hidden = true;
       leftRow.hidden = true;
@@ -122,14 +111,12 @@
     }
   }
 
-  // The planner made a new summary.
   document.addEventListener('easytrip:plan-ready', async function (event) {
     const thisPlan = ++planNumber;
     ticket = event.detail;
     stale = false;
     box.hidden = true;
 
-    // The fares are read once. Who is logged in is asked each time: the credit may have changed.
     if (!fares) {
       const answer = await readJson('/api/tickets/fares');
       fares = answer ? answer.fares : null;
@@ -137,7 +124,6 @@
     }
     const me = await readJson('/api/auth/me');
     if (thisPlan !== planNumber) return;
-    // No server (the page was opened as a file): the summary stays as it was, without prices.
     if (!fares || !me || !fares[ticket.type] || !fares[ticket.type][ticket.seatClass]) return;
 
     user = me.user;
@@ -145,9 +131,8 @@
     box.hidden = false;
   });
 
-  // The form was changed after the summary (or changed back to it).
   document.addEventListener('easytrip:plan-stale', function (event) {
-    if (!ticket || box.hidden || !accountLink.hidden) return; // nothing shown, or already bought
+    if (!ticket || box.hidden || !accountLink.hidden) return;
     stale = event.detail.stale;
     draw();
   });
@@ -174,7 +159,6 @@
     buyButton.textContent = 'Buy with my credit';
 
     if (response.ok) {
-      // Bought: the button gives way to a link to the account page.
       user.credit = result.credit;
       put('credit', money(result.credit + totalOf(ticket)));
       buyButton.hidden = true;
@@ -192,7 +176,6 @@
       status.focus();
       return;
     }
-    // The server knows more than the page: the credit may have changed since the summary.
     if (result.code === 'no-credit') {
       user.credit = result.credit;
       draw();
@@ -200,8 +183,6 @@
       return;
     }
     buyButton.disabled = false;
-    // 400: one message per wrong field. The planner's own checks catch these first, so this
-    // is rare (for example a date that became "yesterday" while the page stayed open).
     const fieldErrors = result.fields ? Object.keys(result.fields).map(function (name) { return result.fields[name]; }) : [];
     showStatus(fieldErrors.length > 0 ? fieldErrors.join(' ') : (result.error || 'The ticket could not be saved. Please try again.'), 'error');
     status.focus();

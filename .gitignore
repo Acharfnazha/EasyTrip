@@ -51,3 +51,27 @@ Project brief Web Prog 1.pdf
 
 # Selfies sent for identity verification: personal data, never committed (private/ is not served)
 private/
+
+# Local OCR and face models (downloaded and checksum-verified by: npm run models)
+ml-models/
+
+# Keys, certificates and credential files: never committed
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+credentials*.json
+service-account*.json
+client_secret*.json
+
+# Database dumps and exports (customer data). The project's own database/*.sql files are committed.
+*.dump
+*.sql.gz
+*.sql.zip
+backup*.sql
+dump*.sql
+
+# Test coverage reports
+coverage/
+.nyc_output/

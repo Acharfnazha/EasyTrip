@@ -1,6 +1,3 @@
-// Login page, step 2: the 6-digit code that the server emails after the password (or Google)
-// was accepted. It uses POST /api/auth/verify-code, POST /api/auth/resend-code and
-// GET /api/auth/pending-code. The server counts the wrong codes and decides when a code expires.
 (function () {
   'use strict';
 
@@ -21,7 +18,6 @@
   const loginError = passwordStep.querySelector('[data-auth-error]');
   const loginSuccess = passwordStep.querySelector('[data-auth-success]');
 
-  // Why "Continue with Google" sent the browser back here (login.html?google=reason).
   const GOOGLE_PROBLEMS = {
     'not-set-up': "Google sign-in isn't set up on this server yet. Log in with your email and password.",
     'cancelled': 'You left the Google page before finishing. Try again, or use your email and password.',
@@ -33,7 +29,7 @@
   let resendTimer = null;
 
   function homeFor(user) {
-    return user.role === 'admin' ? 'admin.html' : 'account.html';
+    return user.role === 'admin' ? 'admin.html' : user.role === 'provider' ? 'provider.html' : 'account.html';
   }
 
   function showStatus(message, kind) {
@@ -49,7 +45,6 @@
     else input.removeAttribute('aria-invalid');
   }
 
-  // "Send a new code" waits a minute between two codes. The button counts the seconds down.
   function startResendWait(seconds) {
     clearInterval(resendTimer);
     let left = seconds;
@@ -66,7 +61,6 @@
     }, 1000);
   }
 
-  // step is the server's answer: { email, sentByEmail, resendIn }.
   function showCodeStep(step) {
     emailText.textContent = step.email;
     terminalNote.hidden = step.sentByEmail;
@@ -76,7 +70,6 @@
     startResendWait(step.resendIn);
     passwordStep.hidden = true;
     codeStep.hidden = false;
-    // The address remembers the step, so reloading the page keeps the code form.
     window.history.replaceState(null, '', 'login.html?step=code');
     input.focus();
   }
@@ -97,7 +90,6 @@
     }
   }
 
-  // Sends a request and returns { response, result }, or null when the server can't be reached.
   async function call(url, body) {
     try {
       const response = await fetch(url, {
@@ -140,7 +132,6 @@
       window.location.href = homeFor(answer.result.user);
       return;
     }
-    // Too many wrong codes, or the login was started too long ago: back to step 1.
     if (answer.result.restart) {
       showPasswordStep(answer.result.error);
       return;
@@ -185,19 +176,15 @@
     status.focus();
   });
 
-  // "Use a different account": ends the unfinished login on the server too.
   restartButton.addEventListener('click', async function () {
     await call('/api/auth/logout');
     showPasswordStep('');
   });
 
-  // The password was accepted (js/auth.js sends this event with the server's answer).
   document.addEventListener('easytrip:code-step', function (event) {
     showCodeStep(event.detail);
   });
 
-  // When the page opens: a message from the Google sign-in, or a login that waits for its code
-  // (Google sent the browser back, or the page was reloaded during step 2).
   async function init() {
     const params = new URLSearchParams(window.location.search);
     const googleProblem = GOOGLE_PROBLEMS[params.get('google')];
@@ -212,7 +199,6 @@
       if (result.pending) showCodeStep(result.pending);
       else window.history.replaceState(null, '', 'login.html');
     } catch (err) {
-      // No server: the password form stays, and explains the problem when it is sent.
     }
   }
 

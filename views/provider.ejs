@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <script src="/js/theme.js"></script>
+  <link rel="icon" href="/assets/images/brand/logo.svg" type="image/svg+xml" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Business dashboard — EasyTrip</title>
+  <meta name="description" content="Your EasyTrip business dashboard." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/auth.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+  <link rel="stylesheet" href="/css/provider.css" />
+  <meta name="robots" content="noindex" />
+</head>
+<body>
+  <a class="et-skip-link" href="#main">Skip to main content</a>
+  <header class="et-header" data-et-header>
+    <div class="et-container et-header__bar">
+      <a class="et-header__brand" href="index.html" aria-label="EasyTrip home">
+        <img class="et-header__logo" src="/assets/images/brand/logo.svg" alt="" width="43" height="40">
+        <span class="et-header__wordmark" aria-hidden="true">Easy<span>Trip</span></span>
+      </a>
+
+      <button class="et-nav-toggle" type="button" aria-expanded="false" aria-controls="et-nav-panel" data-et-nav-toggle>
+        <span class="et-nav-toggle__bars" aria-hidden="true"></span>
+        <span class="et-visually-hidden">Menu</span>
+      </button>
+
+      <nav class="et-nav" id="et-nav-panel" aria-label="Main">
+        <ul class="et-nav__list">
+          <li class="et-nav__item">
+            <a class="et-nav__link" href="index.html">Home</a>
+          </li>
+          <li class="et-nav__item et-nav__item--has-menu et-nav__item--split">
+            <a class="et-nav__link et-nav__link--parent" href="destinations.html">Destinations</a>
+            <button class="et-nav__link et-nav__trigger et-nav__trigger--caret" type="button" aria-expanded="false" aria-controls="et-menu-destinations">
+              <span class="et-nav__caret" aria-hidden="true"></span>
+              <span class="et-visually-hidden">Show the seasons</span>
+            </button>
+            <ul class="et-nav__menu" id="et-menu-destinations">
+              <li><a class="et-nav__menu-link" href="winter.html">Winter</a></li>
+              <li><a class="et-nav__menu-link" href="spring.html">Spring</a></li>
+              <li><a class="et-nav__menu-link" href="summer.html">Summer</a></li>
+              <li><a class="et-nav__menu-link" href="autumn.html">Autumn</a></li>
+            </ul>
+          </li>
+          <li class="et-nav__item et-nav__item--has-menu et-nav__item--split">
+            <a class="et-nav__link et-nav__link--parent" href="hotels-chalets.html">Hotels &amp; Chalets</a>
+            <button class="et-nav__link et-nav__trigger et-nav__trigger--caret" type="button" aria-expanded="false" aria-controls="et-menu-stays">
+              <span class="et-nav__caret" aria-hidden="true"></span>
+              <span class="et-visually-hidden">Show hotels and chalets</span>
+            </button>
+            <ul class="et-nav__menu" id="et-menu-stays">
+              <li><a class="et-nav__menu-link" href="hotels.html">Hotels</a></li>
+              <li><a class="et-nav__menu-link" href="chalets.html">Chalets</a></li>
+            </ul>
+          </li>
+          <li class="et-nav__item et-nav__item--has-menu et-nav__item--split">
+            <a class="et-nav__link et-nav__link--parent" href="tickets.html">Tickets</a>
+            <button class="et-nav__link et-nav__trigger et-nav__trigger--caret" type="button" aria-expanded="false" aria-controls="et-menu-tickets">
+              <span class="et-nav__caret" aria-hidden="true"></span>
+              <span class="et-visually-hidden">Show the ticket types</span>
+            </button>
+            <ul class="et-nav__menu" id="et-menu-tickets">
+              <li><a class="et-nav__menu-link" href="flight.html">Flights</a></li>
+              <li><a class="et-nav__menu-link" href="bus-train.html">Bus &amp; train</a></li>
+            </ul>
+          </li>
+          <li class="et-nav__item">
+            <a class="et-nav__link" href="contact.html">Contact</a>
+          </li>
+          <li class="et-nav__item et-nav__item--has-menu et-nav__item--split">
+            <a class="et-nav__link et-nav__link--parent" href="about.html">About</a>
+            <button class="et-nav__link et-nav__trigger et-nav__trigger--caret" type="button" aria-expanded="false" aria-controls="et-menu-about">
+              <span class="et-nav__caret" aria-hidden="true"></span>
+              <span class="et-visually-hidden">Show more about EasyTrip</span>
+            </button>
+            <ul class="et-nav__menu" id="et-menu-about">
+              <li><a class="et-nav__menu-link" href="about.html">Who we are</a></li>
+              <li><a class="et-nav__menu-link" href="why-easytrip.html">Why choose EasyTrip</a></li>
+            </ul>
+          </li>
+          <li class="et-nav__item">
+            <a class="et-nav__link" href="login.html" data-account-link>Log in</a>
+          </li>
+        </ul>
+      </nav>
+
+      <a class="et-btn et-btn--primary et-header__cta" href="tickets.html">Book Now</a>
+    </div>
+  </header>
+
+  <main id="main" class="auth-page" tabindex="-1">
+    <div class="et-container account-layout">
+      <p class="auth-card__intro" role="status" data-account-loading>Loading your business dashboard...</p>
+      <p class="auth-status auth-status--error" role="alert" data-account-problem hidden></p>
+      <noscript>
+        <p class="auth-status auth-status--error">Please turn on JavaScript to see this page.</p>
+      </noscript>
+
+      <div data-account-page="provider" hidden>
+        <div class="account-head">
+          <div>
+            <h1 class="account-head__title">Business dashboard</h1>
+            <p class="account-head__text"><span data-user="fullName"></span> · <span data-user="email"></span></p>
+          </div>
+          <div class="account-card__actions">
+            <a class="et-btn et-btn--outline" href="account.html">My traveler account</a>
+            <button class="et-btn et-btn--outline" type="button" data-logout>Log out</button>
+          </div>
+        </div>
+
+        <section class="auth-card" aria-labelledby="pv-status-title">
+          <h2 class="account-card__title" id="pv-status-title">Your business account</h2>
+          <p class="pv-stage" data-pv-stage></p>
+          <ol class="pv-steps" data-pv-steps>
+            <li data-step="email"><span class="pv-steps__mark" aria-hidden="true"></span><span><strong>Email verified</strong><small>Logging in with the emailed code verifies it.</small></span></li>
+            <li data-step="identity"><span class="pv-steps__mark" aria-hidden="true"></span><span><strong>Identity verification</strong><small>Scan your document and take a selfie on <a href="account.html#verify">My account</a>.</small></span></li>
+            <li data-step="application"><span class="pv-steps__mark" aria-hidden="true"></span><span><strong>Business application</strong><small>Your phone number and your business details, below.</small></span></li>
+            <li data-step="approval"><span class="pv-steps__mark" aria-hidden="true"></span><span><strong>Approval by EasyTrip</strong><small>Our team reviews it and may call you. You can publish once approved.</small></span></li>
+          </ol>
+          <p class="auth-status" role="status" tabindex="-1" data-pv-review-note hidden></p>
+        </section>
+
+        <section class="auth-card" aria-labelledby="pv-app-title" data-pv-application>
+          <h2 class="account-card__title" id="pv-app-title">Business application</h2>
+          <p class="account-card__text">
+            Tell us about your business. Your phone number must include its country code: our team may call you to confirm your
+            application. Identity verification and business approval are separate: a verified identity alone does not let you publish.
+          </p>
+          <p class="auth-status" role="status" tabindex="-1" data-pv-app-status hidden></p>
+          <form class="auth-form" novalidate data-pv-app-form>
+            <div class="auth-form__row">
+              <div>
+                <label class="auth-form__label" for="pv-legal">Full legal name</label>
+                <input class="auth-form__input" id="pv-legal" name="legalName" maxlength="120" autocomplete="name" dir="auto" />
+                <p class="auth-form__error" data-error-for="legalName" hidden></p>
+              </div>
+              <div>
+                <label class="auth-form__label" for="pv-phone">Phone number (with country code)</label>
+                <input class="auth-form__input" id="pv-phone" name="phone" type="tel" maxlength="25" autocomplete="tel" placeholder="+961 3 123 456" />
+                <p class="auth-form__error" data-error-for="phone" hidden></p>
+              </div>
+            </div>
+            <div class="auth-form__row">
+              <div>
+                <label class="auth-form__label" for="pv-business">Business or service name</label>
+                <input class="auth-form__input" id="pv-business" name="businessName" maxlength="120" autocomplete="organization" dir="auto" />
+                <p class="auth-form__error" data-error-for="businessName" hidden></p>
+              </div>
+              <div>
+                <label class="auth-form__label" for="pv-category">Business category</label>
+                <select class="auth-form__input" id="pv-category" name="category">
+                  <option value="">Choose...</option>
+                  <option value="hotel">Hotel</option>
+                  <option value="chalet">Chalet</option>
+                  <option value="accommodation">Other accommodation</option>
+                  <option value="travel_agency">Travel agency</option>
+                  <option value="tickets">Ticket provider</option>
+                  <option value="tourism">Tours and activities</option>
+                  <option value="other">Other</option>
+                </select>
+                <p class="auth-form__error" data-error-for="category" hidden></p>
+              </div>
+            </div>
+            <div>
+              <label class="auth-form__label" for="pv-location">Business location</label>
+              <input class="auth-form__input" id="pv-location" name="location" maxlength="160" placeholder="City, country" dir="auto" />
+              <p class="auth-form__error" data-error-for="location" hidden></p>
+            </div>
+            <div>
+              <label class="auth-form__label" for="pv-description">The services you plan to offer</label>
+              <p class="auth-form__hint" id="pv-description-hint">At least 30 characters: what you offer, where, for whom, and your prices.</p>
+              <textarea class="auth-form__input admin-form__text" id="pv-description" name="description" rows="4" minlength="30" maxlength="2000" dir="auto"
+                        aria-describedby="pv-description-hint pv-description-count"
+                        placeholder="Example: I rent a chalet in Faraya with 2 bedrooms and a fireplace, for families, from $150 per night."></textarea>
+              <p class="auth-form__hint pv-count" id="pv-description-count" aria-live="polite" data-pv-description-count></p>
+              <p class="auth-form__error" data-error-for="description" hidden></p>
+            </div>
+            <div>
+              <label class="auth-form__label" for="pv-extra">Anything else we should know <span class="home-search__optional">(optional)</span></label>
+              <textarea class="auth-form__input admin-form__text" id="pv-extra" name="extraInfo" rows="3" maxlength="2000" dir="auto"
+                        placeholder="Registration number, website, years in business..."></textarea>
+              <p class="auth-form__error" data-error-for="extraInfo" hidden></p>
+            </div>
+            <div class="account-card__actions">
+              <button class="et-btn et-btn--primary" type="submit" data-pv-submit>Submit my application</button>
+              <button class="et-btn et-btn--outline" type="button" data-pv-draft>Save as draft</button>
+            </div>
+          </form>
+        </section>
+
+        <div data-pv-business hidden>
+          <div class="pv-tabs" role="tablist" aria-label="Business tools">
+            <button class="pv-tab" type="button" role="tab" id="pv-tab-requests" aria-controls="pv-panel-requests" aria-selected="true" data-pv-tab="requests">Booking requests <span class="admin-nav__count" data-pv-pending-count></span></button>
+            <button class="pv-tab" type="button" role="tab" id="pv-tab-listings" aria-controls="pv-panel-listings" aria-selected="false" tabindex="-1" data-pv-tab="listings">Listings</button>
+            <button class="pv-tab" type="button" role="tab" id="pv-tab-earnings" aria-controls="pv-panel-earnings" aria-selected="false" tabindex="-1" data-pv-tab="earnings">Earnings &amp; withdrawals</button>
+          </div>
+
+          <section class="auth-card" id="pv-panel-requests" role="tabpanel" aria-labelledby="pv-tab-requests" data-pv-panel="requests">
+            <div class="admin-panel__head">
+              <div>
+                <h2 class="account-card__title" id="requests">Booking requests</h2>
+                <p class="account-card__text">Check availability, then confirm or reject each request. The customer's payment is reserved
+                  until you decide; a request nobody confirms in time is cancelled and the customer's funds are released.</p>
+              </div>
+              <select class="auth-form__input pv-filter" aria-label="Show" data-pv-booking-filter>
+                <option value="pending">Waiting for you</option>
+                <option value="">All bookings</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="completed">Completed</option>
+                <option value="rejected">Rejected</option>
+                <option value="refunded">Refunded</option>
+              </select>
+            </div>
+            <p class="auth-status" role="status" tabindex="-1" data-pv-bookings-status hidden></p>
+            <div class="admin-table-wrap">
+              <table class="admin-table">
+                <caption class="et-visually-hidden">Booking requests</caption>
+                <thead><tr><th scope="col">Requested</th><th scope="col">Guest</th><th scope="col">Stay</th><th scope="col" class="credit-amount">Total</th><th scope="col">Status</th><th scope="col"><span class="et-visually-hidden">Actions</span></th></tr></thead>
+                <tbody data-pv-booking-rows></tbody>
+              </table>
+            </div>
+            <p class="admin-card__text" data-pv-bookings-empty hidden>No bookings here.</p>
+          </section>
+
+          <section class="auth-card" id="pv-panel-listings" role="tabpanel" aria-labelledby="pv-tab-listings" data-pv-panel="listings" hidden>
+            <div class="admin-panel__head">
+              <div>
+                <h2 class="account-card__title">Your listings</h2>
+                <p class="account-card__text">Publish your hotels and chalets with their price per night, capacity and policies. A hidden
+                  listing can't be booked.</p>
+              </div>
+              <button class="et-btn et-btn--primary" type="button" data-pv-add-listing>Add a listing</button>
+            </div>
+            <p class="auth-status" role="status" tabindex="-1" data-pv-listings-status hidden></p>
+            <div class="admin-table-wrap">
+              <table class="admin-table">
+                <caption class="et-visually-hidden">Your listings</caption>
+                <thead><tr><th scope="col">Listing</th><th scope="col">Place</th><th scope="col" class="credit-amount">Per night</th><th scope="col">Status</th><th scope="col">Bookings</th><th scope="col"><span class="et-visually-hidden">Actions</span></th></tr></thead>
+                <tbody data-pv-listing-rows></tbody>
+              </table>
+            </div>
+            <p class="admin-card__text" data-pv-listings-empty hidden>You have no listings yet. Add your first one.</p>
+          </section>
+
+          <section class="auth-card" id="pv-panel-earnings" role="tabpanel" aria-labelledby="pv-tab-earnings" data-pv-panel="earnings" hidden>
+            <h2 class="account-card__title">Earnings</h2>
+            <div class="pv-money">
+              <div><span>Available</span><strong data-pv-money="available">$0</strong><small>Can be withdrawn</small></div>
+              <div><span>Pending</span><strong data-pv-money="pending">$0</strong><small>Confirmed stays not finished yet</small></div>
+              <div><span>Reserved</span><strong data-pv-money="reserved">$0</strong><small>In withdrawal requests</small></div>
+              <div><span>Total earned</span><strong data-pv-money="totalEarned">$0</strong><small data-pv-commission></small></div>
+              <div><span>Total withdrawn</span><strong data-pv-money="totalWithdrawn">$0</strong><small>Paid to you</small></div>
+            </div>
+
+            <h3 class="pv-subtitle">Request a withdrawal</h3>
+            <p class="account-card__text">The amount is reserved from your available balance. Our team reviews the request, sends the
+              payment, and marks it completed only once the money has been sent; you receive an email at each step.</p>
+            <p class="auth-status" role="status" tabindex="-1" data-pv-withdraw-status hidden></p>
+            <form class="auth-form pv-withdraw" novalidate data-pv-withdraw-form>
+              <div class="auth-form__row">
+                <div>
+                  <label class="auth-form__label" for="pv-w-amount">Amount (USD)</label>
+                  <input class="auth-form__input admin-form__price" id="pv-w-amount" name="amount" inputmode="decimal" placeholder="250.00" />
+                  <p class="auth-form__error" data-error-for="amount" hidden></p>
+                </div>
+                <div>
+                  <label class="auth-form__label" for="pv-w-method">Payout method</label>
+                  <select class="auth-form__input" id="pv-w-method" name="payoutMethod">
+                    <option value="bank_transfer">Bank transfer</option>
+                    <option value="money_transfer">Money transfer service</option>
+                    <option value="cash_pickup">Cash pickup at EasyTrip</option>
+                    <option value="other">Other</option>
+                  </select>
+                  <p class="auth-form__error" data-error-for="payoutMethod" hidden></p>
+                </div>
+              </div>
+              <div>
+                <label class="auth-form__label" for="pv-w-details">Where to send the money</label>
+                <input class="auth-form__input" id="pv-w-details" name="payoutDetails" maxlength="255" placeholder="Bank name, account holder and IBAN, or the transfer recipient" />
+                <p class="auth-form__error" data-error-for="payoutDetails" hidden></p>
+              </div>
+              <div>
+                <label class="auth-form__label" for="pv-w-note">Note <span class="home-search__optional">(optional)</span></label>
+                <input class="auth-form__input" id="pv-w-note" name="note" maxlength="500" />
+              </div>
+              <div class="account-card__actions">
+                <button class="et-btn et-btn--primary" type="submit">Request withdrawal</button>
+              </div>
+            </form>
+
+            <h3 class="pv-subtitle">Withdrawal requests</h3>
+            <div class="admin-table-wrap">
+              <table class="admin-table">
+                <caption class="et-visually-hidden">Withdrawal requests</caption>
+                <thead><tr><th scope="col">Requested</th><th scope="col">Reference</th><th scope="col" class="credit-amount">Amount</th><th scope="col">Status</th><th scope="col"><span class="et-visually-hidden">Actions</span></th></tr></thead>
+                <tbody data-pv-withdrawal-rows></tbody>
+              </table>
+            </div>
+            <p class="admin-card__text" data-pv-withdrawals-empty hidden>No withdrawal requests yet.</p>
+
+            <h3 class="pv-subtitle">Transactions</h3>
+            <div class="admin-table-wrap">
+              <table class="admin-table">
+                <caption class="et-visually-hidden">Earnings transactions</caption>
+                <thead><tr><th scope="col">Date</th><th scope="col">What happened</th><th scope="col" class="credit-amount">Available</th><th scope="col" class="credit-amount">Pending</th><th scope="col" class="credit-amount">Reserved</th></tr></thead>
+                <tbody data-pv-transaction-rows></tbody>
+              </table>
+            </div>
+            <p class="admin-card__text" data-pv-transactions-empty hidden>No transactions yet.</p>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <dialog class="admin-dialog" aria-labelledby="pv-listing-title" data-pv-listing-dialog>
+      <form class="auth-form admin-form" method="dialog" novalidate data-pv-listing-form>
+        <h2 class="account-head__title admin-dialog__title" id="pv-listing-title" data-pv-listing-title>Add a listing</h2>
+        <p class="auth-status auth-status--error" role="alert" data-pv-listing-error hidden></p>
+        <div class="auth-form__row">
+          <div>
+            <label class="auth-form__label" for="pv-l-name">Name</label>
+            <input class="auth-form__input" id="pv-l-name" name="name" maxlength="100" dir="auto" />
+            <p class="auth-form__error" data-error-for="name" hidden></p>
+          </div>
+          <div>
+            <label class="auth-form__label" for="pv-l-type">Type</label>
+            <select class="auth-form__input" id="pv-l-type" name="type"><option value="hotel">Hotel</option><option value="chalet">Chalet</option></select>
+            <p class="auth-form__error" data-error-for="type" hidden></p>
+          </div>
+        </div>
+        <div>
+          <label class="auth-form__label" for="pv-l-dest">Destination</label>
+          <select class="auth-form__input" id="pv-l-dest" name="destId" data-pv-destinations></select>
+          <p class="auth-form__error" data-error-for="destId" hidden></p>
+        </div>
+        <div class="auth-form__row" data-pv-chalet-fields>
+          <div>
+            <label class="auth-form__label" for="pv-l-category">Kind of chalet</label>
+            <input class="auth-form__input" id="pv-l-category" name="category" maxlength="30" placeholder="Cabin, Villa, Lodge..." />
+            <p class="auth-form__error" data-error-for="category" hidden></p>
+          </div>
+          <div>
+            <label class="auth-form__label" for="pv-l-setting">Setting</label>
+            <select class="auth-form__input" id="pv-l-setting" name="setting">
+              <option value="mountain">Mountain</option><option value="coastal">Coastal</option><option value="countryside">Countryside</option>
+              <option value="forest">Forest</option><option value="desert">Desert</option><option value="tropical">Tropical</option>
+            </select>
+            <p class="auth-form__error" data-error-for="setting" hidden></p>
+          </div>
+        </div>
+        <div class="auth-form__row">
+          <div>
+            <label class="auth-form__label" for="pv-l-price">Price per night (USD)</label>
+            <input class="auth-form__input admin-form__price" id="pv-l-price" name="price" inputmode="decimal" />
+            <p class="auth-form__error" data-error-for="price" hidden></p>
+          </div>
+          <div>
+            <label class="auth-form__label" for="pv-l-guests">Maximum guests</label>
+            <input class="auth-form__input admin-form__price" id="pv-l-guests" name="maxGuests" type="number" min="1" max="9" value="4" />
+            <p class="auth-form__error" data-error-for="maxGuests" hidden></p>
+          </div>
+        </div>
+        <div class="auth-form__row">
+          <div>
+            <label class="auth-form__label" for="pv-l-in">Check-in from</label>
+            <input class="auth-form__input" id="pv-l-in" name="checkInTime" type="time" value="14:00" />
+            <p class="auth-form__error" data-error-for="checkInTime" hidden></p>
+          </div>
+          <div>
+            <label class="auth-form__label" for="pv-l-out">Check-out by</label>
+            <input class="auth-form__input" id="pv-l-out" name="checkOutTime" type="time" value="11:00" />
+            <p class="auth-form__error" data-error-for="checkOutTime" hidden></p>
+          </div>
+        </div>
+        <div>
+          <label class="auth-form__label" for="pv-l-desc">Description</label>
+          <textarea class="auth-form__input admin-form__text" id="pv-l-desc" name="description" rows="3" maxlength="255" dir="auto"></textarea>
+          <p class="auth-form__error" data-error-for="description" hidden></p>
+        </div>
+        <div>
+          <label class="auth-form__label" for="pv-l-policy">Cancellation policy</label>
+          <input class="auth-form__input" id="pv-l-policy" name="cancellationPolicy" maxlength="255" placeholder="Free cancellation up to 7 days before arrival." />
+          <p class="auth-form__error" data-error-for="cancellationPolicy" hidden></p>
+        </div>
+        <div>
+          <label class="auth-form__label" for="pv-l-image">Photo</label>
+          <p class="auth-form__hint" data-pv-image-hint>JPG, PNG or WebP, 2 MB or smaller.</p>
+          <input class="auth-form__input admin-form__file" id="pv-l-image" name="image" type="file" accept="image/jpeg,image/png,image/webp" />
+          <p class="auth-form__error" data-error-for="image" hidden></p>
+        </div>
+        <div>
+          <label class="auth-form__label" for="pv-l-alt">Describe the photo</label>
+          <input class="auth-form__input" id="pv-l-alt" name="imageAlt" maxlength="255" placeholder="For visitors who use a screen reader" />
+          <p class="auth-form__error" data-error-for="imageAlt" hidden></p>
+        </div>
+        <label class="id-doc-check"><input type="checkbox" name="publish" checked /> Published (customers can book it)</label>
+        <div class="admin-dialog__actions">
+          <button class="et-btn et-btn--primary" type="submit" data-pv-listing-save>Save</button>
+          <button class="et-btn et-btn--outline" type="button" data-pv-listing-cancel>Cancel</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+
+  <footer class="et-footer">
+    <div class="et-container et-footer__top">
+      <div class="et-footer__brand">
+        <a class="et-footer__brand-link" href="index.html" aria-label="EasyTrip home">
+          <span class="et-footer__logo-tile">
+            <img class="et-footer__logo" src="/assets/images/brand/logo.svg" alt="" width="34" height="32" loading="lazy">
+          </span>
+          <span class="et-footer__wordmark" aria-hidden="true">EasyTrip</span>
+        </a>
+        <p class="et-footer__tagline">
+          Seasonal trip ideas, hotels, chalets and tickets for flights, buses and trains, all in one place.
+        </p>
+        <a class="et-footer__contact" href="contact.html">Visit the contact page <span aria-hidden="true">&rarr;</span></a>
+      </div>
+
+      <nav class="et-footer__nav" aria-label="Footer">
+        <div class="et-footer__group">
+          <h2 class="et-footer__heading">Explore</h2>
+          <ul class="et-footer__list">
+            <li><a class="et-footer__link" href="index.html">Home</a></li>
+            <li><a class="et-footer__link" href="destinations.html">All destinations</a></li>
+            <li><a class="et-footer__link" href="winter.html">Winter</a></li>
+            <li><a class="et-footer__link" href="spring.html">Spring</a></li>
+            <li><a class="et-footer__link" href="summer.html">Summer</a></li>
+            <li><a class="et-footer__link" href="autumn.html">Autumn</a></li>
+          </ul>
+        </div>
+        <div class="et-footer__group">
+          <h2 class="et-footer__heading">Stays</h2>
+          <ul class="et-footer__list">
+            <li><a class="et-footer__link" href="hotels-chalets.html">Hotels &amp; chalets</a></li>
+            <li><a class="et-footer__link" href="hotels.html">Hotels</a></li>
+            <li><a class="et-footer__link" href="chalets.html">Chalets</a></li>
+          </ul>
+        </div>
+        <div class="et-footer__group">
+          <h2 class="et-footer__heading">Tickets</h2>
+          <ul class="et-footer__list">
+            <li><a class="et-footer__link" href="tickets.html">All tickets</a></li>
+            <li><a class="et-footer__link" href="flight.html">Flights</a></li>
+            <li><a class="et-footer__link" href="bus-train.html">Bus &amp; train</a></li>
+          </ul>
+        </div>
+        <div class="et-footer__group">
+          <h2 class="et-footer__heading">Company</h2>
+          <ul class="et-footer__list">
+            <li><a class="et-footer__link" href="about.html">Who we are</a></li>
+            <li><a class="et-footer__link" href="why-easytrip.html">Why choose EasyTrip</a></li>
+            <li><a class="et-footer__link" href="contact.html">Contact</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+
+    <div class="et-container et-footer__bottom">
+      <p class="et-footer__copy">&copy; 2026 EasyTrip. All rights reserved.</p>
+      <a class="et-footer__top-link" href="#main">Back to top <span aria-hidden="true">&uarr;</span></a>
+    </div>
+  </footer>
+
+  <script src="/js/nav.js"></script>
+  <script src="/js/account.js"></script>
+  <script src="/js/provider.js"></script>
+</body>
+</html>

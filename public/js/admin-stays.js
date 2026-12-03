@@ -1,7 +1,3 @@
-// Admin page: the hotels and chalets table, and the form to add, edit and delete a stay.
-// It uses the Stays API: GET /api/stays (the table), GET /api/destinations (the form's list),
-// POST /api/stays (add), PUT /api/stays/:id (edit) and DELETE /api/stays/:id (delete).
-// The server checks everything again, and only accepts these changes from an admin.
 (function () {
   'use strict';
 
@@ -34,10 +30,10 @@
   const saveButton = q('[data-stay-save]', dialog);
 
   let page = 1;
-  let requestNumber = 0; // Only the answer to the newest table request is shown.
+  let requestNumber = 0;
   let typingTimer = null;
-  let editing = null; // The stay being edited, or null when adding a new one.
-  let opener = null; // The button that opened the form, to give the focus back.
+  let editing = null;
+  let opener = null;
   let destinationsLoaded = false;
 
   function capitalise(text) {
@@ -62,7 +58,6 @@
     return "We can't reach the server right now. Please try again.";
   }
 
-  // The server answers 401 when the session has ended, and 403 when the user isn't an admin.
   function sessionProblem(response) {
     if (response.status === 401) return 'Your session has ended. Please log in again.';
     if (response.status === 403) return 'Only admins can manage stays.';
@@ -77,8 +72,6 @@
     }
   }
 
-  // ---------- The table ----------
-
   function cell(text, className) {
     const td = document.createElement('td');
     if (className) td.className = className;
@@ -86,7 +79,6 @@
     return td;
   }
 
-  // A small button whose hidden text says which stay it is for ("Edit: Mountain Top Cabin").
   function rowButton(label, stayName, extraClass) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -154,7 +146,6 @@
       return;
     }
 
-    // After a delete, the last page can be empty: show the page before it.
     const total = result.pagination.total;
     if (result.stays.length === 0 && total > 0) {
       page = result.pagination.totalPages;
@@ -194,8 +185,6 @@
     loadStays();
   });
 
-  // ---------- Delete ----------
-
   async function deleteStay(stay) {
     if (!window.confirm('Delete "' + stay.name + '"? This can\'t be undone.')) return;
 
@@ -215,15 +204,11 @@
       await loadStays();
       showMessage(result.message, 'success');
     } else {
-      // For example 409: the stay has bookings, so the database refuses to delete it.
       showMessage(sessionProblem(response) || result.error || 'The stay could not be deleted.', 'error');
     }
-    message.focus(); // The row's buttons may be gone, so the focus goes to the message.
+    message.focus();
   }
 
-  // ---------- The add and edit form ----------
-
-  // The destinations list, grouped by country: "Faraya, Lebanon (winter)".
   async function loadDestinations() {
     if (destinationsLoaded) return;
     const response = await fetch('/api/destinations');
@@ -258,7 +243,6 @@
     formError.hidden = true;
   }
 
-  // Shows the server's message under each wrong field. Returns the first wrong field.
   function showFieldErrors(fields) {
     let first = null;
     Object.keys(fields).forEach(function (name) {
@@ -320,7 +304,6 @@
 
   form.elements.type.addEventListener('change', toggleChaletFields);
 
-  // When the admin changes a wrong field, its message goes away.
   function clearFieldError(event) {
     const field = event.target;
     if (!field.name || field.getAttribute('aria-invalid') !== 'true') return;
@@ -335,12 +318,8 @@
     event.preventDefault();
     clearErrors();
 
-    // FormData sends the form as multipart/form-data, with the image file.
     const data = new FormData(form);
-    // An empty file field would still send an empty file: leave it out, so that when editing,
-    // "no new file" keeps the current image.
     if (form.elements.image.files.length === 0) data.delete('image');
-    // Hotels have no kind or setting.
     if (form.elements.type.value !== 'chalet') {
       data.delete('category');
       data.delete('setting');
@@ -353,7 +332,7 @@
     try {
       response = await fetch(editing ? '/api/stays/' + editing.id : '/api/stays', {
         method: editing ? 'PUT' : 'POST',
-        body: data, // No Content-Type header: the browser writes it, with the multipart boundary.
+        body: data,
       });
       result = await readJson(response);
     } catch (err) {
@@ -368,13 +347,11 @@
       const wasAdding = !editing;
       dialog.close();
       if (wasAdding) {
-        // Show the new stay in the table by searching for its name.
         search.value = result.stay.name;
         typeFilter.value = '';
         page = 1;
         staysChanged();
       } else {
-        // Keep the edited stay in view: its new name or type may not match the old filters.
         if (search.value.trim()) {
           search.value = result.stay.name;
           page = 1;
@@ -404,7 +381,6 @@
       return;
     }
 
-    // 400: the server says which fields are wrong. The focus goes to the first one.
     showFormError(result.error || 'The stay could not be saved.');
     const firstWrong = result.fields ? showFieldErrors(result.fields) : null;
     (firstWrong || formError).focus();
@@ -422,10 +398,7 @@
     openForm(null, event.currentTarget);
   });
 
-  // Start once account.js has checked with the server that this is an admin.
   document.addEventListener('easytrip:admin-ready', loadStays);
-  // A destination was added, edited or deleted: the form's list is read again when it opens,
-  // and the table shows the new names.
   document.addEventListener('easytrip:destinations-changed', function () {
     destinationsLoaded = false;
     destinationSelect.querySelectorAll('optgroup').forEach(function (group) { group.remove(); });

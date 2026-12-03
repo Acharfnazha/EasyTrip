@@ -1,12 +1,7 @@
-// Checks the admin's discount form. Returns the clean data and one message per wrong field.
-// The JSON is: { name, percent, appliesTo, customerEmail, startDate, endDate, active, excluded }
-//   customerEmail: empty for every customer, or the email of one customer's account
-//   startDate, endDate: YYYY-MM-DD, or empty for no limit
-//   excluded: the ids of the stays the discount leaves out (only for a discount on stays)
 import { APPLIES_TO } from "../utils/discounts.js";
 import { EMAIL_FORMAT, isRealDate, readPositiveInt, readText } from "./common.js";
 
-export const MAX_PERCENT = 90; // The same limit as the CHECK rule in the discounts table.
+export const MAX_PERCENT = 90;
 const MAX_EXCLUDED = 500;
 
 export function checkDiscount(body) {
@@ -42,7 +37,6 @@ export function checkDiscount(body) {
     errors.endDate = "The last day must be on or after the first day.";
   }
 
-  // The excluded stays only mean something for a discount on stays. For tickets they are dropped.
   const list = Array.isArray(body.excluded) ? body.excluded : [];
   if (data.appliesTo !== "tickets") {
     const ids = list.map((value) => readPositiveInt(String(value)));

@@ -1,7 +1,3 @@
-// Admin page: the accounts and their credit. It uses GET /api/admin/users (the table), and for
-// one account GET /api/admin/users/:id/credit (its credit history) and POST to the same address
-// to add or remove credit. Customers pay for their bookings with this credit.
-// Names, emails and notes are always shown with textContent, never as HTML.
 (function () {
   'use strict';
 
@@ -32,9 +28,9 @@
   const historyNone = q('[data-credit-none]', dialog);
 
   let page = 1;
-  let requestNumber = 0; // Only the answer to the newest list request is shown.
+  let requestNumber = 0;
   let typingTimer = null;
-  let current = null; // The account open in the dialog.
+  let current = null;
 
   function element(tag, className, content) {
     const el = document.createElement(tag);
@@ -43,7 +39,6 @@
     return el;
   }
 
-  // "$560" for a whole amount, "$1,000.50" with cents.
   function money(amount) {
     const digits = Number.isInteger(amount) ? 0 : 2;
     return '$' + amount.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -59,7 +54,6 @@
     box.hidden = false;
   }
 
-  // Sends a request and returns { response, result }, or null when the server can't be reached.
   async function call(url, options) {
     try {
       const response = await fetch(url, options);
@@ -76,11 +70,11 @@
     return answer.result.error || fallback;
   }
 
-  // ---------- The table ----------
+  const ID_STATUSES = {
+    none: 'Not started', unverified: 'In progress', processing: 'Processing', pending: 'Manual review',
+    info_required: 'Info requested', verified: 'Verified', rejected: 'Rejected'
+  };
 
-  const ID_STATUSES = { none: 'No document', unverified: 'No selfie yet', pending: 'Waiting', verified: 'Verified', rejected: 'Rejected' };
-
-  // A small button whose hidden text says which account it is for.
   function rowButton(label, user, extraClass) {
     const button = element('button', 'et-btn et-btn--outline admin-btn' + (extraClass ? ' ' + extraClass : ''));
     button.type = 'button';
@@ -88,7 +82,6 @@
     return button;
   }
 
-  // PATCH /api/admin/users/:id: customer to admin, or back.
   async function changeRole(user) {
     const role = user.role === 'admin' ? 'customer' : 'admin';
     const question = role === 'admin'
@@ -102,10 +95,9 @@
     show(listStatus, answer && answer.response.ok ? answer.result.message : problem(answer, 'The role could not be changed.'),
       answer && answer.response.ok ? 'success' : 'error');
     listStatus.focus();
-    document.dispatchEvent(new CustomEvent('easytrip:bookings-changed')); // the totals count customers
+    document.dispatchEvent(new CustomEvent('easytrip:bookings-changed'));
   }
 
-  // DELETE /api/admin/users/:id
   async function deleteAccount(user) {
     const what = (user.bookings + user.tickets) > 0
       ? ' Their ' + user.bookings + ' bookings and ' + user.tickets + ' tickets are deleted too.'
@@ -119,33 +111,56 @@
     document.dispatchEvent(new CustomEvent('easytrip:bookings-changed'));
   }
 
+  async function changeStatus(user) {
+    let reason = '';
+    if (user.status !== 'suspended') {
+      reason = window.prompt('Suspend ' + user.name + '? They are logged out at once and can\'t log in. Reason (kept in the audit log):', '');
+      if (reason === null) return;
+      if (!reason.trim()) return show(listStatus, 'A reason is needed to suspend an account.', 'error');
+    } else if (!window.confirm('Reactivate ' + user.name + '\'s account?')) {
+      return;
+    }
+    const answer = await call('/api/admin/users/' + user.id + '/status', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: user.status === 'suspended' ? 'active' : 'suspended', reason: reason })
+    });
+    show(listStatus, answer && answer.response.ok ? answer.result.message : problem(answer, 'The account could not be changed.'),
+      answer && answer.response.ok ? 'success' : 'error');
+    listStatus.focus();
+    load();
+  }
+
   function buildRow(user) {
     const tr = document.createElement('tr');
 
     const account = document.createElement('td');
     account.append(element('span', 'admin-table__name', user.name), element('span', 'admin-table__sub', user.email));
-    if (user.role === 'admin') account.append(element('span', 'admin-table__sub', 'Admin'));
+    const facts = [user.role === 'admin' ? 'Admin' : user.role === 'provider' ? 'Provider' + (user.businessName ? ' · ' + user.businessName : '') : 'Customer',
+      user.emailVerified ? 'email verified' : 'email not verified'];
+    account.append(element('span', 'admin-table__sub', facts.join(' · ')));
+    if (user.status === 'suspended') account.append(element('span', 'messages-badge messages-badge--suspended', 'Suspended'));
 
     const credit = element('td', 'credit-amount admin-table__credit' + (user.credit === 0 ? ' admin-table__credit--none' : ''),
       money(user.credit));
 
-    // The identity check, with the same words as the Verifications section.
     const identity = document.createElement('td');
     const idStatus = user.idStatus || 'none';
-    identity.append(element('span', 'messages-badge messages-badge--' + idStatus, ID_STATUSES[idStatus]));
+    identity.append(element('span', 'messages-badge messages-badge--' + idStatus, ID_STATUSES[idStatus] || idStatus));
+    if (user.role === 'provider') identity.append(element('span', 'admin-table__sub', user.stage));
 
     const actions = element('td', 'admin-table__actions admin-table__actions--wrap');
-    const button = rowButton('Change credit', user);
+    const button = rowButton('Wallet', user);
     button.dataset.userId = user.id;
     button.addEventListener('click', function () { openCredit(user); });
     actions.append(button);
-    // An admin can't change or delete their own account (the server refuses it too).
     if (!user.isYou) {
       const roleButton = rowButton(user.role === 'admin' ? 'Make customer' : 'Make admin', user);
       roleButton.addEventListener('click', function () { changeRole(user); });
+      const suspendButton = rowButton(user.status === 'suspended' ? 'Reactivate' : 'Suspend', user, user.status === 'suspended' ? '' : 'admin-btn--danger');
+      suspendButton.addEventListener('click', function () { changeStatus(user); });
       const deleteButton = rowButton('Delete', user, 'admin-btn--danger');
       deleteButton.addEventListener('click', function () { deleteAccount(user); });
-      actions.append(roleButton, deleteButton);
+      actions.append(roleButton, suspendButton, deleteButton);
     } else {
       actions.append(element('span', 'admin-table__sub', 'Your account'));
     }
@@ -160,6 +175,9 @@
     const params = new URLSearchParams({ page: page, limit: PAGE_SIZE });
     const search = filters.elements.q.value.trim();
     if (search) params.set('q', search);
+    ['role', 'status', 'idStatus'].forEach(function (name) {
+      if (filters.elements[name] && filters.elements[name].value) params.set(name, filters.elements[name].value);
+    });
 
     const answer = await call('/api/admin/users?' + params.toString());
     if (thisRequest !== requestNumber) return;
@@ -187,9 +205,11 @@
   prevButton.addEventListener('click', function () { page -= 1; load(); });
   nextButton.addEventListener('click', function () { page += 1; load(); });
 
-  // ---------- The credit dialog ----------
+  function newRequestKey() {
+    if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+    return 'k-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+  }
 
-  // What a line of the history says, in the admin's words.
   function describe(change) {
     const route = change.ticket ? change.ticket.type + ', ' + change.ticket.origin + ' to ' + change.ticket.destination : '';
     if (change.type === 'booking') return 'Paid for a booking: ' + (change.stay || 'a stay');
@@ -208,7 +228,6 @@
         element('span', 'admin-feed__sub', showDate(change.createdAt) + ' · credit after: ' + money(change.balanceAfter))
       );
       const adding = change.amount > 0;
-      // The sign is written out, so the meaning never depends on the colour.
       item.append(text, element('span', 'admin-feed__amount' + (adding ? ' admin-feed__amount--in' : ''),
         (adding ? '+' : '−') + money(Math.abs(change.amount))));
       return item;
@@ -225,6 +244,7 @@
   }
 
   async function openCredit(user) {
+    form.dataset.requestKey = newRequestKey();
     const answer = await call('/api/admin/users/' + user.id + '/credit');
     if (!answer || !answer.response.ok) {
       show(listStatus, problem(answer, "This account's credit could not be opened."), 'error');
@@ -250,7 +270,6 @@
     clearErrors();
     dialogStatus.hidden = true;
 
-    // The same rule as the server: an amount like 200 or 49.99.
     const amount = form.elements.amount.value.trim();
     if (!/^[0-9]{1,6}(\.[0-9]{1,2})?$/.test(amount) || Number(amount) <= 0) {
       const errorText = form.querySelector('[data-error-for="amount"]');
@@ -269,7 +288,9 @@
       body: JSON.stringify({
         action: form.elements.action.value,
         amount: amount,
-        note: form.elements.note.value
+        note: form.elements.note.value,
+        externalReference: form.elements.externalReference ? form.elements.externalReference.value : '',
+        idempotencyKey: form.dataset.requestKey
       })
     });
     saveButton.disabled = false;
@@ -277,15 +298,15 @@
 
     if (answer && answer.response.ok) {
       form.reset();
+      form.dataset.requestKey = newRequestKey();
       creditNow.textContent = money(answer.result.credit);
       showHistory(answer.result.history);
       show(dialogStatus, answer.result.message, 'success');
       dialogStatus.focus();
-      load(); // The table behind the dialog shows the new credit.
+      load();
       return;
     }
 
-    // 400 or 409: the server says which field is wrong (for example, more than the account has).
     if (answer && answer.result.fields) {
       let first = null;
       Object.keys(answer.result.fields).forEach(function (name) {
@@ -294,7 +315,6 @@
         errorText.textContent = answer.result.fields[name];
         errorText.hidden = false;
         const field = form.elements[name];
-        // "action" is two radio buttons, so it has no single field to mark.
         if (field && field.setAttribute) {
           field.setAttribute('aria-invalid', 'true');
           if (!first) first = field;
@@ -310,15 +330,19 @@
   });
 
   q('[data-credit-close]', dialog).addEventListener('click', function () { dialog.close(); });
-  // Give the focus back to the account's "Change credit" button. The table was redrawn after a
-  // change, so the button is found again by the account's id.
   dialog.addEventListener('close', function () {
     const button = current ? panel.querySelector('[data-user-id="' + current.id + '"]') : null;
     if (button) button.focus();
   });
 
-  // Start once account.js has checked that an admin is logged in. A cancelled booking gives
-  // credit back, so the table is read again when a booking changes.
   document.addEventListener('easytrip:admin-ready', load);
   document.addEventListener('easytrip:bookings-changed', load);
+})();
+
+(function () {
+  const filters = document.querySelector('[data-user-filters]');
+  if (!filters) return;
+  filters.querySelectorAll('select').forEach(function (select) {
+    select.addEventListener('change', function () { filters.elements.q.dispatchEvent(new Event('input')); });
+  });
 })();

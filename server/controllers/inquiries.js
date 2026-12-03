@@ -1,24 +1,15 @@
-// CONTROLLER for the contact messages ("inquiries").
-// - Anyone can send a message from contact.html. A message sent while logged in is linked to the
-//   account, so its replies appear on "My account".
-// - The admin reads them in the admin page's inbox, replies, closes, reopens or deletes them.
-//   Those routes are in routes/admin.js, behind isAuth and isAdmin.
 import * as Inquiry from "../models/inquiry.js";
 import { checkInquiry, checkInquiryFilters, checkReply, checkStatusChange } from "../validators/inquiries.js";
 import { hasErrors, readPositiveInt } from "../validators/common.js";
 import { emailIsSetUp, canGetEmail } from "../utils/mailer.js";
 import * as notices from "../utils/notices.js";
 
-// ---------- For everyone ----------
-
-// POST /api/inquiries  (JSON: name, email, phone, topic, message)
 export async function sendInquiry(req, res) {
   const { data, errors } = checkInquiry(req.body || {});
   if (hasErrors(errors)) {
     return res.status(400).json({ error: "Please correct the highlighted fields.", fields: errors });
   }
 
-  // loadUser (middleware/is-auth.js) set req.user if someone is logged in.
   const linked = Boolean(req.user);
   const id = await Inquiry.create({ ...data, userId: linked ? req.user.user_id : null });
   res.status(201).json({
@@ -30,8 +21,6 @@ export async function sendInquiry(req, res) {
   });
 }
 
-// GET /api/inquiries/mine  (logged in): the user's messages and the replies to them. The admin's
-// name is not shown: the reply comes from "the EasyTrip team".
 export async function getMyInquiries(req, res) {
   const messages = await Inquiry.findByUser(req.user.user_id);
   res.json({
@@ -46,8 +35,6 @@ export async function getMyInquiries(req, res) {
   });
 }
 
-// ---------- For the admin ----------
-
 function readId(req, res) {
   const id = readPositiveInt(req.params.id);
   if (!id) res.status(400).json({ error: "The message id must be a whole number of 1 or more." });
@@ -58,11 +45,10 @@ function notFound(res) {
   res.status(404).json({ error: "This message does not exist (it may have been deleted)." });
 }
 
-// One message as the admin page receives it.
 function inquiryJson(row) {
   return {
     id: row.inquiry_id,
-    fromAccount: row.user_id !== null, // sent while logged in: the reply shows on the account page
+    fromAccount: row.user_id !== null,
     name: row.name,
     email: row.email,
     phone: row.phone,
@@ -79,7 +65,6 @@ function inquiryJson(row) {
   };
 }
 
-// GET /api/admin/inquiries?status=&q=&page=&limit=
 export async function listInquiries(req, res) {
   const { data, errors } = checkInquiryFilters(req.query);
   if (hasErrors(errors)) {
@@ -102,7 +87,6 @@ export async function listInquiries(req, res) {
   });
 }
 
-// GET /api/admin/inquiries/:id
 export async function getInquiry(req, res) {
   const id = readId(req, res);
   if (!id) return;
@@ -111,7 +95,6 @@ export async function getInquiry(req, res) {
   res.json({ inquiry: inquiryJson(row) });
 }
 
-// POST /api/admin/inquiries/:id/replies  (JSON: message)
 export async function replyToInquiry(req, res) {
   const id = readId(req, res);
   if (!id) return;
@@ -125,12 +108,10 @@ export async function replyToInquiry(req, res) {
   try {
     await Inquiry.addReply(id, req.user.user_id, data.message);
   } catch (error) {
-    // The message was deleted between the check above and the save (its foreign key is gone).
     if (error.code === "ER_NO_REFERENCED_ROW_2") return notFound(res);
     throw error;
   }
   const row = await Inquiry.findById(id);
-  // The reply is emailed to the address in the message, in the background.
   notices.inquiryReplied(row, data.message);
   const emailed = emailIsSetUp && canGetEmail(row.email);
   const where = row.user_id !== null ? "The customer also sees it on their account page." : "";
@@ -144,8 +125,6 @@ export async function replyToInquiry(req, res) {
   });
 }
 
-// PATCH /api/admin/inquiries/:id  (JSON: status = "read" or "closed")
-// "read" also reopens a closed message: a message that has a reply becomes "answered" again.
 export async function changeInquiryStatus(req, res) {
   const id = readId(req, res);
   if (!id) return;
@@ -161,7 +140,6 @@ export async function changeInquiryStatus(req, res) {
   res.json({ inquiry: inquiryJson({ ...row, status: status }) });
 }
 
-// DELETE /api/admin/inquiries/:id  (its replies are deleted with it)
 export async function deleteInquiry(req, res) {
   const id = readId(req, res);
   if (!id) return;

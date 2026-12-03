@@ -1,7 +1,3 @@
-// Admin page: identity verifications. GET /api/admin/verifications lists the saved documents
-// (the ones waiting for a review first). Opening one shows its details (GET
-// /api/admin/verifications/:userId) and the selfie (.../selfie), and the admin approves or
-// rejects it (POST /api/admin/verifications/:userId). Text is shown with textContent only.
 (function () {
   'use strict';
 
@@ -11,7 +7,15 @@
 
   const PAGE_SIZE = 10;
   const TYPING_DELAY = 300;
-  const STATUSES = { unverified: 'No selfie yet', pending: 'Waiting', verified: 'Verified', rejected: 'Rejected' };
+  const STATUSES = {
+    unverified: 'In progress (no selfie yet)', processing: 'Processing', pending: 'Manual review required',
+    info_required: 'Information requested', verified: 'Verified', rejected: 'Rejected'
+  };
+  const FIELD_NAMES = {
+    surname: 'Surname', givenNames: 'Given names', documentNumber: 'Number', issuingCountry: 'Issuing country',
+    nationality: 'Nationality', dateOfBirth: 'Date of birth', expiryDate: 'Expiry date', issueDate: 'Issue date'
+  };
+  const RESULT_LABELS = { pass: 'Pass', fail: 'Fail', warn: 'Check', not_evaluated: 'Not evaluated', info: 'Info' };
   const DETAILS = { surname: 'surname', given_names: 'given names', document_number: 'number', date_of_birth: 'date of birth', expiry_date: 'expiry date' };
 
   const q = function (sel, root) { return (root || panel).querySelector(sel); };
@@ -40,11 +44,15 @@
   const noteError = form.querySelector('[data-error-for="note"]');
   const approveButton = q('[data-verify-approve]', dialog);
   const rejectButton = q('[data-verify-reject]', dialog);
+  const backLink = q('[data-verify-back-link]', dialog);
+  const backPhoto = q('[data-verify-back]', dialog);
+  const checksBox = q('[data-verify-checks]', dialog);
+  const infoButton = q('[data-verify-info]', dialog);
 
   let page = 1;
   let requestNumber = 0;
   let typingTimer = null;
-  let current = null; // The document open in the dialog.
+  let current = null;
 
   function element(tag, className, content) {
     const el = document.createElement(tag);
@@ -86,8 +94,6 @@
   function badge(value) {
     return element('span', 'messages-badge messages-badge--' + value, STATUSES[value]);
   }
-
-  // ---------- The table ----------
 
   function buildRow(item) {
     const tr = document.createElement('tr');
@@ -152,9 +158,6 @@
   prevButton.addEventListener('click', function () { page -= 1; load(); });
   nextButton.addEventListener('click', function () { page += 1; load(); });
 
-  // ---------- One document ----------
-
-  // One line of the details: a label, a value, and a warning when a check didn't pass.
   function detail(label, value, warning) {
     const box = document.createElement('div');
     const dd = element('dd', '', value);
@@ -195,8 +198,106 @@
         item.reviewNote ? 'Note: ' + item.reviewNote : '')
     );
 
-    // The photo of the document the customer scanned first. It is deleted once the identity is
-    // verified, and documents saved before photos were kept have none.
+    checksBox.replaceChildren();
+    if (item.reviewReasons && item.reviewReasons.length) {
+      checksBox.append(element('h3', 'admin-card__title', item.status === 'pending' || item.status === 'processing' ? 'Why a manual review is needed' : 'Automated findings when it was submitted'));
+      const reasons = element('ul', 'verify-checks');
+      item.reviewReasons.forEach(function (reason) {
+        const li = element('li', 'verify-checks__item verify-checks__item--' + reason.result);
+        li.append(element('strong', '', reason.label + ': '), reason.detail || '');
+        reasons.append(li);
+      });
+      checksBox.append(reasons);
+    }
+    const auto = item.automatedChecks && item.automatedChecks.checks;
+    if (auto && auto.length) {
+      checksBox.append(element('h3', 'admin-card__title', 'Automated checks (' + item.automatedChecks.summary.passed + ' of ' + item.automatedChecks.summary.total + ' passed)'));
+      const table = element('table', 'admin-table verify-checks__table');
+      const body = element('tbody');
+      auto.forEach(function (check) {
+        const tr = element('tr');
+        const result = element('td');
+        result.append(element('span', 'verify-result verify-result--' + check.result, RESULT_LABELS[check.result] || check.result));
+        tr.append(element('td', '', check.label), result, element('td', 'admin-table__sub', check.detail || ''));
+        body.append(tr);
+      });
+      table.append(body);
+      checksBox.append(table);
+    }
+    const ocr = item.ocr;
+    if (ocr && ocr.extracted) {
+      checksBox.append(element('h3', 'admin-card__title', 'Original reading of the photo (' + (ocr.readMethod === 'machine_code' ? 'MRZ' : 'printed text') +
+        (ocr.photos === 2 ? ', front and back' : '') + ')'));
+      const table = element('table', 'admin-table verify-checks__table');
+      const head = element('thead');
+      const headRow = element('tr');
+      ['Detail', 'Read', 'Confidence', 'Saved'].forEach(function (label) { headRow.append(element('th', '', label)); });
+      head.append(headRow);
+      const body = element('tbody');
+      const saved = { surname: item.surname, givenNames: item.givenNames, documentNumber: item.documentNumber, issuingCountry: item.issuingCountry,
+        nationality: item.nationality, dateOfBirth: item.dateOfBirth, expiryDate: item.expiryDate, issueDate: item.issueDate };
+      Object.keys(FIELD_NAMES).forEach(function (field) {
+        const read = ocr.extracted[field] || '';
+        if (!read && !saved[field]) return;
+        const tr = element('tr');
+        const confidence = ocr.confidence && ocr.confidence[field] !== undefined ? Math.round(ocr.confidence[field] * 100) + '% (' + (ocr.sources[field] || '') + ')' : '—';
+        const edited = (read || '') !== (saved[field] || '');
+        tr.append(element('td', '', FIELD_NAMES[field]), element('td', '', read || 'not readable'), element('td', '', confidence),
+          element('td', edited ? 'verify-review__warn' : '', (saved[field] || '—') + (edited ? ' (changed by the customer)' : '')));
+        body.append(tr);
+      });
+      table.append(head, body);
+      checksBox.append(table);
+    }
+    if (ocr) {
+      const facts = [];
+      if (ocr.engine) facts.push('Read with: ' + (ocr.engine === 'paddle' ? 'PaddleOCR (local), Tesseract.js fallback' : 'Tesseract.js (local)'));
+      if (ocr.sides && ocr.sides.length > 1) facts.push('Sides detected: ' + ocr.sides.join(' / ') + (ocr.swapped ? ' (sent the other way round, swapped automatically)' : ''));
+      const face = item.automatedChecks && item.automatedChecks.face;
+      if (face && face.score !== null && face.score !== undefined) {
+        facts.push('Face similarity (selfie vs document portrait): ' + face.score + ' (' + face.result + '; levels not calibrated on real documents)');
+      }
+      if (face && face.liveness) facts.push('Movement measures: ' + JSON.stringify(face.liveness));
+      const STATUS_NAMES = { extracted: 'read', needs_confirmation: 'read, to check', derived: 'worked out, not printed', unreadable: 'printed but unreadable',
+        not_found: 'not found', on_other_side: 'on the other side', not_applicable: 'not applicable' };
+      Object.keys(ocr.fieldStatus || {}).forEach(function (field) {
+        const state = ocr.fieldStatus[field];
+        if (state.status === 'extracted' || state.status === 'not_applicable') return;
+        facts.push((FIELD_NAMES[field] || field) + ': ' + (STATUS_NAMES[state.status] || state.status) + ' (' + state.reason + ')');
+      });
+      if (facts.length) {
+        const list = element('ul', 'verify-checks');
+        facts.forEach(function (fact) { list.append(element('li', 'verify-checks__item verify-checks__item--info', fact)); });
+        checksBox.append(element('h3', 'admin-card__title', 'How it was read'), list);
+      }
+      const extra = ocr.extra || {};
+      const EXTRA = { fatherName: "Father's name", motherName: "Mother's name", placeOfBirth: 'Place of birth', sex: 'Sex', maritalStatus: 'Marital status', registryNumber: 'Registry number' };
+      const keys = Object.keys(EXTRA).filter(function (key) { return extra[key]; });
+      if (keys.length) {
+        const dl = element('dl', 'account-details');
+        keys.forEach(function (key) {
+          const box = element('div');
+          const dd = element('dd', '', extra[key]);
+          dd.dir = 'auto';
+          box.append(element('dt', '', EXTRA[key]), dd);
+          dl.append(box);
+        });
+        checksBox.append(element('h3', 'admin-card__title', 'Other details printed on the card (to compare with the photo)'), dl);
+      }
+    }
+    checksBox.hidden = checksBox.children.length === 0;
+
+    if (item.hasBackPhoto) {
+      const backUrl = '/api/admin/verifications/' + item.userId + '/document?side=back&t=' + Date.now();
+      backPhoto.src = backUrl;
+      backPhoto.alt = 'The back of the ' + item.documentTypeName;
+      backLink.href = backUrl;
+      backLink.hidden = false;
+    } else {
+      backPhoto.removeAttribute('src');
+      backLink.hidden = true;
+    }
+
     if (item.hasDocumentPhoto) {
       const url = '/api/admin/verifications/' + item.userId + '/document?t=' + Date.now();
       documentPhoto.src = url;
@@ -213,8 +314,6 @@
         : 'No photo of the ' + item.documentTypeName + ': it was saved before photos were kept. Ask the customer to scan it again if needed.';
     }
 
-    // The selfie is asked for with the session cookie, like any page file. A new address each
-    // time stops the browser from showing an older photo.
     if (item.hasSelfie) {
       selfie.src = '/api/admin/verifications/' + item.userId + '/selfie?t=' + Date.now();
       selfie.alt = 'Selfie sent by ' + item.user.name + ', holding the document';
@@ -225,7 +324,6 @@
       selfie.hidden = true;
       noSelfie.hidden = false;
     }
-    // The movement photos, small, under the selfie: the head should really turn and come closer.
     frames.replaceChildren(...(item.hasSelfie ? item.livenessSteps : []).map(function (frame) {
       const figure = element('figure', 'verify-review__frame');
       const img = document.createElement('img');
@@ -235,7 +333,7 @@
       return figure;
     }));
     frames.hidden = frames.children.length === 0;
-    decide.hidden = item.status !== 'pending';
+    decide.hidden = item.status !== 'pending' && item.status !== 'processing';
     approveButton.disabled = item.expired;
     form.reset();
     noteError.hidden = true;
@@ -262,8 +360,8 @@
     noteError.hidden = true;
     form.elements.note.removeAttribute('aria-invalid');
     const note = form.elements.note.value.trim();
-    if (decision === 'reject' && !note) {
-      noteError.textContent = 'Say why, so the customer knows what to fix.';
+    if ((decision === 'reject' || decision === 'request_info') && !note) {
+      noteError.textContent = decision === 'reject' ? 'Say why, so the customer knows what to fix.' : 'Say what information you need.';
       noteError.hidden = false;
       form.elements.note.setAttribute('aria-invalid', 'true');
       form.elements.note.focus();
@@ -301,9 +399,10 @@
   form.addEventListener('submit', function (event) { event.preventDefault(); });
   approveButton.addEventListener('click', function () { sendDecision('approve'); });
   rejectButton.addEventListener('click', function () { sendDecision('reject'); });
+  infoButton.addEventListener('click', function () { sendDecision('request_info'); });
   q('[data-verify-close]', dialog).addEventListener('click', function () { dialog.close(); });
   dialog.addEventListener('close', function () {
-    selfie.removeAttribute('src'); // The photos aren't kept on the page after the dialog closes.
+    selfie.removeAttribute('src');
     documentPhoto.removeAttribute('src');
     documentLink.removeAttribute('href');
     frames.replaceChildren();

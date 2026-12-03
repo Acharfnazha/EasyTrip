@@ -1,53 +1,50 @@
-// MODEL: the only file that talks to the "id_documents" table. Each user has at most one row.
-// It holds the details read or typed from the document, and the admin's review of them
-// (status: unverified, pending, verified or rejected).
 import db, { escapeLike } from "../utils/database.js";
 
-// The details, as YYYY-MM-DD text for the dates (DATE_FORMAT), so no time zone can move them by
-// a day. found_on_photo (a SET) comes back as text, like "surname,date_of_birth", or NULL.
 const COLUMNS = `
-  d.user_id, d.document_type, d.surname, d.given_names, d.document_number, d.issuing_country,
-  d.nationality,
+  d.document_id, d.user_id, d.document_type, d.surname, d.given_names, d.document_number, d.number_fingerprint,
+  d.issuing_country, d.nationality,
   DATE_FORMAT(d.date_of_birth, '%Y-%m-%d') AS date_of_birth,
+  DATE_FORMAT(d.issue_date, '%Y-%m-%d') AS issue_date,
   DATE_FORMAT(d.expiry_date, '%Y-%m-%d') AS expiry_date,
-  d.read_method, d.same_as_read, d.check_digits_valid, d.found_on_photo,
-  d.status, d.document_file, d.selfie_file, d.liveness_steps, d.submitted_at, d.reviewed_at, d.review_note, d.updated_at`;
+  d.read_method, d.same_as_read, d.check_digits_valid, d.found_on_photo, d.ocr_details, d.auto_checks,
+  d.review_reasons, d.status, d.document_file, d.document_back_file, d.selfie_file, d.liveness_steps,
+  d.submitted_at, d.reviewed_at, d.review_note, d.decision_source, d.consent_at, d.biometric_consent_at, d.updated_at`;
 
-// The user's saved document, or undefined.
+export function parseJson(value) {
+  if (value === null || value === undefined) return null;
+  return typeof value === "string" ? JSON.parse(value) : value;
+}
+
 export async function findByUserId(userId) {
   const [rows] = await db.execute(`SELECT ${COLUMNS} FROM id_documents d WHERE d.user_id = ?`, [userId]);
   return rows[0];
 }
 
-// Saves the document. A user who already has one gets it replaced (ON DUPLICATE KEY UPDATE uses
-// the UNIQUE key on user_id), so there is never more than one document per user.
-// "AS new" names the new row, so the UPDATE part can use its values (MySQL 8.0.19 and newer).
-// checks: { readMethod, sameAsRead, checkDigitsValid, foundOnPhoto } (see the table's comments).
-// New details have not been reviewed, so the review starts again: status "unverified", and no
-// selfie (the caller deletes the old selfie's file and the old document photo).
-// documentFile: the name of the document's photo in private/documents/, or null.
-export async function save(userId, documentType, details, checks, documentFile) {
+export async function save(userId, documentType, details, checks, documentFile, extra = {}) {
   await db.execute(
     `INSERT INTO id_documents
-       (user_id, document_type, surname, given_names, document_number, issuing_country, nationality,
-        date_of_birth, expiry_date, read_method, same_as_read, check_digits_valid, found_on_photo,
-        document_file)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) AS new
+       (user_id, document_type, surname, given_names, document_number, number_fingerprint, issuing_country, nationality,
+        date_of_birth, issue_date, expiry_date, read_method, same_as_read, check_digits_valid, found_on_photo,
+        ocr_details, document_file, document_back_file, consent_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) AS new
      ON DUPLICATE KEY UPDATE
        document_type = new.document_type, surname = new.surname, given_names = new.given_names,
-       document_number = new.document_number, issuing_country = new.issuing_country,
-       nationality = new.nationality, date_of_birth = new.date_of_birth,
-       expiry_date = new.expiry_date, read_method = new.read_method,
+       document_number = new.document_number, number_fingerprint = new.number_fingerprint,
+       issuing_country = new.issuing_country, nationality = new.nationality, date_of_birth = new.date_of_birth,
+       issue_date = new.issue_date, expiry_date = new.expiry_date, read_method = new.read_method,
        same_as_read = new.same_as_read, check_digits_valid = new.check_digits_valid,
-       found_on_photo = new.found_on_photo, document_file = new.document_file,
+       found_on_photo = new.found_on_photo, ocr_details = new.ocr_details, document_file = new.document_file,
+       document_back_file = new.document_back_file, consent_at = new.consent_at,
        status = 'unverified', selfie_file = NULL, liveness_steps = NULL, submitted_at = NULL,
-       reviewed_by = NULL, reviewed_at = NULL, review_note = NULL`,
+       reviewed_by = NULL, reviewed_at = NULL, review_note = NULL, auto_checks = NULL, review_reasons = NULL,
+       decision_source = NULL, biometric_consent_at = NULL`,
     [
-      userId, documentType, details.surname, details.givenNames, details.documentNumber,
-      details.issuingCountry, details.nationality || null, details.dateOfBirth, details.expiryDate || null,
+      userId, documentType, details.surname, details.givenNames, details.documentNumber, extra.numberFingerprint || null,
+      details.issuingCountry, details.nationality || null, details.dateOfBirth, details.issueDate || null, details.expiryDate || null,
       checks.readMethod, checks.sameAsRead, checks.checkDigitsValid,
       checks.foundOnPhoto === null ? null : checks.foundOnPhoto.join(","),
-      documentFile || null,
+      extra.ocrDetails ? JSON.stringify(extra.ocrDetails) : null,
+      documentFile || null, extra.documentBackFile || null, extra.consentAt || new Date(),
     ]
   );
 }
@@ -57,40 +54,44 @@ export async function deleteByUserId(userId) {
   return result.affectedRows > 0;
 }
 
-// ---------- The review ----------
-
-// The user sent a selfie: the document waits for an admin. Returns false when the user has no
-// document, or when it is already verified (a verified document is not sent again).
-// livenessSteps: the movements the camera check captured, like ["straight", "left"], or [].
 export async function submitSelfie(userId, selfieFile, livenessSteps) {
   const [result] = await db.execute(
     `UPDATE id_documents
-     SET status = 'pending', selfie_file = ?, liveness_steps = ?, submitted_at = NOW(),
-         reviewed_by = NULL, reviewed_at = NULL, review_note = NULL
+     SET status = 'processing', selfie_file = ?, liveness_steps = ?, submitted_at = NOW(), biometric_consent_at = NOW(),
+         reviewed_by = NULL, reviewed_at = NULL, review_note = NULL, auto_checks = NULL, review_reasons = NULL, decision_source = NULL
      WHERE user_id = ? AND status <> 'verified'`,
     [selfieFile, livenessSteps.length > 0 ? livenessSteps.join(",") : null, userId]
   );
   return result.affectedRows > 0;
 }
 
-// An admin approves ("verified") or refuses ("rejected") a pending document. The selfie is no
-// longer needed, so its name is cleared (the caller deletes the file). The document's photo is
-// cleared too once it is verified; after a rejection it is kept, because the user can send a new
-// selfie for the same document. Only a pending document can be decided: two admins deciding at
-// the same moment can't both change it. Returns true when it was changed.
+export async function recordAutomatedResult(userId, status, autoChecks, reasons) {
+  const verified = status === "verified";
+  const [result] = await db.execute(
+    `UPDATE id_documents
+     SET status = ?, auto_checks = ?, review_reasons = ?,
+         decision_source = IF(? , 'auto', NULL), reviewed_at = IF(?, NOW(), NULL),
+         selfie_file = IF(?, NULL, selfie_file), liveness_steps = IF(?, NULL, liveness_steps),
+         document_file = IF(?, NULL, document_file), document_back_file = IF(?, NULL, document_back_file)
+     WHERE user_id = ? AND status = 'processing'`,
+    [status, JSON.stringify(autoChecks), JSON.stringify(reasons), verified, verified, verified, verified, verified, verified, userId]
+  );
+  return result.affectedRows > 0;
+}
+
 export async function decide(userId, status, adminId, note) {
   const [result] = await db.execute(
     `UPDATE id_documents
      SET status = ?, selfie_file = NULL, liveness_steps = NULL,
          document_file = IF(? = 'verified', NULL, document_file),
-         reviewed_by = ?, reviewed_at = NOW(), review_note = ?
-     WHERE user_id = ? AND status = 'pending'`,
-    [status, status, adminId, note || null, userId]
+         document_back_file = IF(? = 'verified', NULL, document_back_file),
+         reviewed_by = ?, reviewed_at = NOW(), review_note = ?, decision_source = 'admin'
+     WHERE user_id = ? AND status IN ('pending', 'processing')`,
+    [status, status, status, adminId, note || null, userId]
   );
   return result.affectedRows > 0;
 }
 
-// true when the user can book: their document is verified and hasn't expired.
 export async function isVerified(userId) {
   const [rows] = await db.execute(
     `SELECT COUNT(*) AS total FROM id_documents
@@ -100,17 +101,19 @@ export async function isVerified(userId) {
   return rows[0].total > 0;
 }
 
-// ---------- For the admin ----------
+export async function findOthersWithNumber(fingerprint, userId) {
+  if (!fingerprint) return [];
+  const [rows] = await db.execute(
+    "SELECT user_id, status FROM id_documents WHERE number_fingerprint = ? AND user_id <> ?",
+    [fingerprint, userId]
+  );
+  return rows;
+}
 
-// One page of documents for the admin's list, with the user's name and email: the oldest
-// waiting ones first (they have waited longest), and how many match in total.
 export async function findAllForAdmin(filters) {
   const conditions = [];
   const values = [];
-  if (filters.status) {
-    conditions.push("d.status = ?");
-    values.push(filters.status);
-  }
+  if (filters.status) { conditions.push("d.status = ?"); values.push(filters.status); }
   if (filters.search) {
     const pattern = "%" + escapeLike(filters.search) + "%";
     conditions.push("(CONCAT(u.first_name, ' ', u.last_name) LIKE ? OR u.email LIKE ? OR d.surname LIKE ?)");
@@ -118,29 +121,27 @@ export async function findAllForAdmin(filters) {
   }
   const where = conditions.length > 0 ? "WHERE " + conditions.join(" AND ") : "";
   const offset = (filters.page - 1) * filters.limit;
-
-  const [countRows] = await db.execute(
-    `SELECT COUNT(*) AS total FROM id_documents d JOIN users u ON u.user_id = d.user_id ${where}`,
-    values
-  );
+  const [countRows] = await db.execute(`SELECT COUNT(*) AS total FROM id_documents d JOIN users u ON u.user_id = d.user_id ${where}`, values);
   const [rows] = await db.execute(
-    `SELECT ${COLUMNS}, u.first_name, u.last_name, u.email
+    `SELECT ${COLUMNS}, u.first_name, u.last_name, u.email, u.role, p.status AS provider_status
      FROM id_documents d
      JOIN users u ON u.user_id = d.user_id
+     LEFT JOIN provider_profiles p ON p.user_id = d.user_id
      ${where}
-     ORDER BY d.status = 'pending' DESC, COALESCE(d.submitted_at, d.updated_at), d.user_id
+     ORDER BY d.status IN ('pending','processing') DESC, COALESCE(d.submitted_at, d.updated_at), d.user_id
      LIMIT ? OFFSET ?`,
     [...values, filters.limit, offset]
   );
-  return { rows: rows, total: countRows[0].total };
+  return { rows, total: countRows[0].total };
 }
 
-// One document with its user, for the admin's review, or undefined.
 export async function findOneForAdmin(userId) {
   const [rows] = await db.execute(
-    `SELECT ${COLUMNS}, u.first_name, u.last_name, u.email, r.first_name AS reviewer_first_name
+    `SELECT ${COLUMNS}, u.first_name, u.last_name, u.email, u.role, p.status AS provider_status,
+            r.first_name AS reviewer_first_name
      FROM id_documents d
      JOIN users u ON u.user_id = d.user_id
+     LEFT JOIN provider_profiles p ON p.user_id = d.user_id
      LEFT JOIN users r ON r.user_id = d.reviewed_by
      WHERE d.user_id = ?`,
     [userId]
@@ -148,8 +149,22 @@ export async function findOneForAdmin(userId) {
   return rows[0];
 }
 
-// How many documents wait for a review (the number on the admin's menu).
 export async function countPending() {
-  const [rows] = await db.execute("SELECT COUNT(*) AS total FROM id_documents WHERE status = 'pending'");
+  const [rows] = await db.execute("SELECT COUNT(*) AS total FROM id_documents WHERE status IN ('pending', 'processing')");
   return rows[0].total;
+}
+
+export async function filesInUse() {
+  const [rows] = await db.execute("SELECT document_file, document_back_file, selfie_file FROM id_documents");
+  return rows;
+}
+
+export async function purgeOldReviewData(days) {
+  const [result] = await db.execute(
+    `UPDATE id_documents SET ocr_details = NULL, auto_checks = NULL
+     WHERE status IN ('verified', 'rejected') AND reviewed_at < NOW() - INTERVAL ? DAY
+       AND (ocr_details IS NOT NULL OR auto_checks IS NOT NULL)`,
+    [days]
+  );
+  return result.affectedRows;
 }

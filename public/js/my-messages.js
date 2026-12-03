@@ -1,6 +1,3 @@
-// "My account" page: the messages the user sent from contact.html while logged in, and the
-// EasyTrip team's replies. They come from GET /api/inquiries/mine.
-// Everything is shown with textContent, so a message can never run as HTML.
 (function () {
   'use strict';
 
@@ -14,7 +11,6 @@
     general: 'General question', destinations: 'Destinations', stays: 'Hotels & chalets',
     flights: 'Flight planning', 'bus-train': 'Bus & train planning', website: 'Website issue', other: 'Other',
   };
-  // The customer's words for the admin's statuses.
   const STATUSES = {
     new: 'Sent', read: 'Seen by our team', answered: 'Answered', closed: 'Closed',
   };
@@ -82,6 +78,5 @@
     list.replaceChildren(...result.inquiries.map(messageItem));
   }
 
-  // Start once account.js has checked with the server who is logged in.
   document.addEventListener('easytrip:account-ready', load);
 })();

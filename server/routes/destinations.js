@@ -1,4 +1,3 @@
-// ROUTES for the destinations. Mounted at /api/destinations in server.js.
 import express from "express";
 import * as destinationsController from "../controllers/destinations.js";
 

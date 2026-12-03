@@ -1,16 +1,12 @@
-// CONTROLLER for the admin dashboard. The admin routes are protected by isAuth and isAdmin
-// (server/routes/admin.js), so every function here already has a logged-in admin.
 import * as Stats from "../models/stats.js";
 import * as Browser from "../models/database-browser.js";
 import { readPositiveInt } from "../validators/common.js";
 
-// GET /api/admin/stats: the main totals for the dashboard.
 export async function getStats(req, res) {
   const totals = await Stats.getDashboardTotals();
   res.json(totals);
 }
 
-// GET /api/admin/overview: the figures behind the dashboard's charts and "latest" lists.
 export async function getOverview(req, res) {
   const [staysByType, staysByCountry, inquiriesByStatus, bookingsByStatus, latestUsers, latestInquiries] =
     await Promise.all([
@@ -44,15 +40,9 @@ export async function getOverview(req, res) {
   });
 }
 
-// ---------- The database viewer (read only) ----------
-
 const ROWS_PER_PAGE = 25;
 const MAX_ROWS_PER_PAGE = 100;
 
-// Values the viewer never sends to the browser, even to an admin:
-//   "hidden": nothing is shown. A password hash can be attacked offline, and a session ID is
-//             enough to act as that logged-in user.
-//   "end":    only the last 3 characters, like the account page does for a document number.
 const PROTECTED_COLUMNS = {
   users: { password_hash: "hidden" },
   sessions: { session_id: "hidden", data: "hidden" },
@@ -65,7 +55,6 @@ function protectValue(value, rule) {
   return "•••••• hidden";
 }
 
-// GET /api/admin/database: the tables, with how many rows and columns each one has.
 export async function listTables(req, res) {
   const [name, tableNames] = await Promise.all([Browser.getDatabaseName(), Browser.listTableNames()]);
   const tables = await Promise.all(
@@ -77,11 +66,7 @@ export async function listTables(req, res) {
   res.json({ database: name, tables: tables });
 }
 
-// GET /api/admin/database/:table?page=1&limit=25&order=oldest
-// The columns of one table and one page of its rows.
 export async function getTable(req, res) {
-  // The name must be one of the database's own tables. Anything else is refused here, so no
-  // text from the URL ever becomes part of the SQL.
   const tableNames = await Browser.listTableNames();
   const table = req.params.table;
   if (!tableNames.includes(table)) {
@@ -126,7 +111,6 @@ export async function getTable(req, res) {
       references: references[column.name] || null,
       protected: Boolean(rules[column.name]),
     })),
-    // Each row is a list of values, in the order of the columns.
     rows: rows.map((row) =>
       columns.map((column) => {
         const rule = rules[column.name];

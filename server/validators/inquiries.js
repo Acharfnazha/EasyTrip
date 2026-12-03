@@ -1,18 +1,12 @@
-// Checks the contact form (public/contact.html), and what the admin sends from the messages
-// inbox: the list's filters, a reply and a status change. The browser checks the contact form
-// with the same rules (public/js/contact.js), but anyone can skip the browser.
 import { EMAIL_FORMAT, readText, readPositiveInt } from "./common.js";
 
-// The same values as the ENUMs in database/schema.sql and the options in contact.html.
 export const TOPICS = ["general", "destinations", "stays", "flights", "bus-train", "website", "other"];
 export const STATUSES = ["new", "read", "answered", "closed"];
 
-// The same limits as the columns in database/schema.sql and the maxlength in contact.html.
 const LIMITS = { name: 120, email: 190, phone: 40, message: 2000 };
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
 
-// The contact form. Returns the clean data and one message per wrong field.
 export function checkInquiry(body) {
   const data = {
     name: readText(body.name).replace(/\s+/g, " "),
@@ -31,7 +25,6 @@ export function checkInquiry(body) {
     errors.email = "Enter an email address in the format name@example.com.";
   }
 
-  // The phone number is optional: digits, spaces and + ( ) . - only, with 6 to 17 digits.
   if (data.phone) {
     const digits = data.phone.replace(/\D/g, "").length;
     if (data.phone.length > LIMITS.phone || !/^[0-9+().\-\s]+$/.test(data.phone) || digits < 6 || digits > 17) {
@@ -49,7 +42,6 @@ export function checkInquiry(body) {
   return { data, errors };
 }
 
-// The admin's inbox: /api/admin/inquiries?status=new&q=chalet&page=2&limit=10
 export function checkInquiryFilters(query) {
   const data = {
     status: readText(query.status),
@@ -71,7 +63,6 @@ export function checkInquiryFilters(query) {
   return { data, errors };
 }
 
-// The admin's reply.
 export function checkReply(body) {
   const data = { message: readText(body.message) };
   const errors = {};
@@ -82,8 +73,6 @@ export function checkReply(body) {
   return { data, errors };
 }
 
-// A status the admin can choose: "closed" (nothing more to do), or "read" to open it again.
-// "new" is only for messages nobody has opened, and "answered" is set by a reply.
 export function checkStatusChange(body) {
   const data = { status: readText(body.status) };
   const errors = {};

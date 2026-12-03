@@ -1,7 +1,3 @@
-// Admin page: the messages inbox. It uses GET /api/admin/inquiries (the table), and for one
-// message GET /api/admin/inquiries/:id (open it), PATCH (mark read, close or reopen), POST
-// .../replies (answer it) and DELETE (delete it). The server only accepts these from an admin.
-// Messages come from visitors, so they are always shown with textContent, never as HTML.
 (function () {
   'use strict';
 
@@ -44,8 +40,6 @@
   const replyCount = q('[data-reply-count]', dialog);
   const REPLY_MAX = 2000;
 
-  // Email addresses that are almost always a typo of a well-known one. A reply sent to them
-  // never arrives, so the admin is warned before sending.
   const TYPOS = {
     'gamil.com': 'gmail.com', 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmal.com': 'gmail.com',
     'gnail.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com', 'gmaill.com': 'gmail.com',
@@ -54,7 +48,6 @@
     'iclod.com': 'icloud.com', 'icoud.com': 'icloud.com', 'icloud.co': 'icloud.com'
   };
 
-  // "Lara Haddad" -> "LH"
   function initials(name) {
     const words = name.trim().split(/\s+/).filter(Boolean);
     return ((words[0] || '?').charAt(0) + (words.length > 1 ? words[words.length - 1].charAt(0) : '')).toUpperCase();
@@ -67,10 +60,10 @@
   }
 
   let page = 1;
-  let requestNumber = 0; // Only the answer to the newest list request is shown.
+  let requestNumber = 0;
   let typingTimer = null;
-  let current = null; // The message open in the dialog.
-  let opener = null; // The button that opened it, to give the focus back.
+  let current = null;
+  let opener = null;
 
   function formatDate(iso) {
     return new Date(iso).toLocaleString('en-GB', {
@@ -103,7 +96,6 @@
     }
   }
 
-  // Sends a request and returns { response, result }, or null when the server can't be reached.
   async function call(url, options) {
     try {
       const response = await fetch(url, options);
@@ -120,12 +112,9 @@
     return answer.result.error || fallback;
   }
 
-  // The totals at the top count the new messages, so they change too.
   function messagesChanged() {
     document.dispatchEvent(new CustomEvent('easytrip:inquiries-changed'));
   }
-
-  // ---------- The table ----------
 
   function buildRow(inquiry) {
     const tr = document.createElement('tr');
@@ -175,7 +164,6 @@
     }
     const result = answer.result;
     const total = result.pagination.total;
-    // After a delete, the last page can be empty: show the page before it.
     if (result.inquiries.length === 0 && total > 0) {
       page = result.pagination.totalPages;
       return loadMessages();
@@ -199,8 +187,6 @@
   prevButton.addEventListener('click', function () { page -= 1; loadMessages(); });
   nextButton.addEventListener('click', function () { page += 1; loadMessages(); });
 
-  // ---------- One message ----------
-
   function fill(name, value) {
     q('[data-message-field="' + name + '"]', dialog).textContent = value;
   }
@@ -219,7 +205,6 @@
     q('[data-message-field="status"]', dialog).replaceChildren(badge(inquiry.status));
     text.textContent = inquiry.message;
 
-    // The team's replies, on the right of the conversation.
     repliesBox.replaceChildren(...inquiry.replies.map(function (reply) {
       const bubble = element('article', 'msg__bubble msg__bubble--out');
       bubble.append(
@@ -229,7 +214,6 @@
       return bubble;
     }));
 
-    // A likely typo in the address: the email would never arrive.
     const domain = inquiry.email.split('@').pop().toLowerCase();
     const fixed = TYPOS[domain];
     emailWarning.hidden = !fixed;
@@ -248,7 +232,6 @@
   }
 
   replyForm.elements.message.addEventListener('input', countReply);
-  // Ctrl + Enter (or Cmd + Enter on a Mac) sends the reply.
   replyForm.elements.message.addEventListener('keydown', function (event) {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
@@ -266,7 +249,6 @@
     }
     let inquiry = answer.result.inquiry;
 
-    // Opening a new message marks it as read.
     if (inquiry.status === 'new') {
       const marked = await call('/api/admin/inquiries/' + id, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'read' }),
@@ -351,7 +333,7 @@
     if (!window.confirm('Delete the message from ' + current.name + ' and its replies? This can\'t be undone.')) return;
     const answer = await call('/api/admin/inquiries/' + current.id, { method: 'DELETE' });
     if (answer && answer.response.ok) {
-      opener = null; // Its row is gone, so the focus goes to the message below the table.
+      opener = null;
       dialog.close();
       show(listStatus, answer.result.message, 'success');
       listStatus.focus();
@@ -364,8 +346,6 @@
   });
 
   q('[data-message-back]', dialog).addEventListener('click', function () { dialog.close(); });
-  // Give the focus back to the message's "Open" button. A reply or a status change redraws the
-  // table, so the button may be a new one: it is found again by the message's id.
   dialog.addEventListener('close', function () {
     if (opener) {
       const button = document.body.contains(opener)
@@ -376,6 +356,5 @@
     opener = null;
   });
 
-  // Start once account.js has checked that an admin is logged in.
   document.addEventListener('easytrip:admin-ready', loadMessages);
 })();

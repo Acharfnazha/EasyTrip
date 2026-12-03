@@ -1,11 +1,9 @@
-/* Hotels & chalets overview (hotels-chalets.html) */
-
 .hc-section {
   padding-block: 88px;
 }
 
 .hc-section--tint {
-  background: #f3f8fb;
+  background: light-dark(#f3f8fb, #0a1119);
 }
 
 .hc-head {
@@ -16,7 +14,7 @@
 
 .hc-title {
   margin: 0;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(1.75rem, 1.35rem + 1.6vw, 2.5rem);
   font-weight: 700;
@@ -33,14 +31,14 @@
 
 .hc-eyebrow {
   margin: 0 0 12px;
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-size: 16px;
   font-weight: 600;
 }
 
 .hc-hero {
   padding-block: 64px 72px;
-  background: #f3f8fb;
+  background: light-dark(#f3f8fb, #0a1119);
 }
 
 .hc-hero__inner {
@@ -52,7 +50,7 @@
 
 .hc-hero__title {
   margin: 0 0 16px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(2.1rem, 1.2rem + 2.4vw, 3.4rem);
   font-weight: 700;
@@ -64,7 +62,7 @@
 .hc-hero__text {
   max-width: 44ch;
   margin: 0 0 32px;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
   font-size: clamp(1.0625rem, 1rem + .3vw, 1.2rem);
   line-height: 1.6;
 }
@@ -76,14 +74,14 @@
 }
 
 .hc-hero__shortcut a {
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .hc-hero__shortcut a:hover {
-  color: var(--et-primary-hover);
+  color: var(--et-primary-hover-fg);
 }
 
 .hc-hero__media {
@@ -140,7 +138,7 @@
 
 .hc-option__title {
   margin: 0 0 6px;
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: clamp(1.9rem, 1.5rem + 1.4vw, 2.5rem);
   font-weight: 700;
@@ -149,7 +147,7 @@
 
 .hc-option__tagline {
   margin: 0 0 12px;
-  color: var(--et-primary);
+  color: var(--et-primary-fg);
   font-size: 18px;
   font-weight: 600;
 }
@@ -157,7 +155,7 @@
 .hc-option__text {
   max-width: 46ch;
   margin: 0;
-  color: #3d4a60;
+  color: light-dark(#3d4a60, #a8b4c7);
   font-size: 17px;
 }
 
@@ -180,7 +178,7 @@
 .hc-option__list li {
   position: relative;
   padding-left: 18px;
-  color: #2c3850;
+  color: light-dark(#2c3850, #b5bfd3);
   font-size: 16px;
   line-height: 1.45;
 }
@@ -239,7 +237,7 @@
 }
 
 .hc-option--chalets .hc-option__list li::before {
-  background: #9fdcf5;
+  background: light-dark(#9fdcf5, #00364a);
 }
 
 .hc-option--chalets .hc-option__where {
@@ -259,7 +257,7 @@
   border-radius: 16px;
   border-collapse: separate;
   border-spacing: 0;
-  background: #fff;
+  background: var(--et-surface);
   table-layout: fixed;
 }
 
@@ -280,7 +278,7 @@
 }
 
 .hc-table thead th {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 19px;
   font-weight: 700;
@@ -303,7 +301,7 @@
 }
 
 .hc-table tr > :last-child {
-  background: #f8fbfd;
+  background: light-dark(#f8fbfd, #0a1119);
 }
 
 .hc-guide {
@@ -332,7 +330,7 @@
 }
 
 .hc-guide__list dt {
-  color: var(--et-navy);
+  color: var(--et-navy-fg);
   font-family: var(--et-display);
   font-size: 17px;
   font-weight: 600;
