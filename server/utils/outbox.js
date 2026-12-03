@@ -2,6 +2,7 @@ import db from "./database.js";
 import config from "../config.js";
 import { emailIsSetUp, canGetEmail, deliver, buildNotice } from "./mailer.js";
 import { invoicePdfAttachment } from "./invoice-pdf.js";
+import { keepAlive, runLater } from "./background.js";
 
 const RETRY_MINUTES = [1, 5, 30, 120];
 const BATCH = 10;
@@ -23,14 +24,14 @@ export async function enqueue(to, notice, options = {}) {
      skippedReason ? "skipped" : "queued", skippedReason]
   );
   if (result.affectedRows === 0) return null;
-  if (!skippedReason) setImmediate(() => processOutbox().catch(() => {}));
+  if (!skippedReason) runLater(processOutbox);
   return result.insertId;
 }
 
 export function enqueueQuietly(to, notice, options) {
-  enqueue(to, notice, options).catch((error) => {
+  keepAlive(enqueue(to, notice, options).catch((error) => {
     console.error(`An email could not be queued (${error.code || error.message}).`);
-  });
+  }));
 }
 
 export async function sendNow(to, notice, options = {}) {
@@ -67,10 +68,17 @@ async function resolveAttachments(list) {
 }
 
 let running = false;
+let runAgain = false;
 
 export async function processOutbox() {
-  if (running || !emailIsSetUp) return 0;
+  if (!emailIsSetUp) return 0;
+  if (running) {
+    // An email was queued while a pass is running: the running pass does one more round.
+    runAgain = true;
+    return 0;
+  }
   running = true;
+  runAgain = false;
   let sent = 0;
   try {
     await db.execute("UPDATE email_outbox SET status = 'queued' WHERE status = 'sending' AND updated_at < NOW() - INTERVAL 10 MINUTE");
@@ -102,6 +110,7 @@ export async function processOutbox() {
   } finally {
     running = false;
   }
+  if (runAgain) sent += await processOutbox();
   return sent;
 }
 
@@ -110,7 +119,7 @@ export async function retryEmail(emailId) {
     "UPDATE email_outbox SET status = 'queued', next_attempt_at = NOW(), attempts = 0, last_error = NULL WHERE email_id = ? AND status = 'failed' AND html_body IS NOT NULL",
     [emailId]
   );
-  if (result.affectedRows > 0) setImmediate(() => processOutbox().catch(() => {}));
+  if (result.affectedRows > 0) runLater(processOutbox);
   return result.affectedRows > 0;
 }
 

@@ -1,4 +1,5 @@
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { createWorker } from "tesseract.js";
 import { parse, states } from "mrz";
@@ -31,9 +32,25 @@ const MIN_LABELS = 2;
 
 const CONFIDENCE = { mrzValid: 0.98, mrzInvalid: 0.6, mrzName: 0.95, mrzNameUnconfirmed: 0.7, label: 0.8, inferred: 0.55 };
 
+// node_modules is read-only on Vercel, so the copy goes to the temporary folder there.
+let cacheFolder = null;
+function ocrCacheFolder() {
+  if (!cacheFolder) {
+    const folder = path.join(rootDir, "node_modules", ".cache", "easytrip-ocr");
+    try {
+      fs.mkdirSync(folder, { recursive: true });
+      fs.accessSync(folder, fs.constants.W_OK);
+      cacheFolder = folder;
+    } catch {
+      cacheFolder = path.join(os.tmpdir(), "easytrip-ocr");
+      fs.mkdirSync(cacheFolder, { recursive: true });
+    }
+  }
+  return cacheFolder;
+}
+
 function modelFolder(languages) {
-  const folder = path.join(rootDir, "node_modules", ".cache", "easytrip-ocr");
-  fs.mkdirSync(folder, { recursive: true });
+  const folder = ocrCacheFolder();
   for (const language of languages.split("+")) {
     const file = `${language}.traineddata.gz`;
     const from = path.join(MODELS, language, "4.0.0_best_int", file);

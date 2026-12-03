@@ -222,10 +222,12 @@ it("verifies identity with automated checks that send it to a manual review, the
   const photo = await state.admin.get("/api/admin/verifications/2/document");
   assert.equal(photo.status, 200);
   assert.ok(photo.type.startsWith("image/"));
-  const stored = testPrivateFiles();
+  const stored = process.env.STORAGE_DRIVER === "database"
+    ? (await db.query("SELECT data FROM stored_files WHERE area IN ('documents', 'selfies') AND part = 0"))[0].map((row) => row.data)
+    : testPrivateFiles().map((file) => fs.readFileSync(file));
   assert.ok(stored.length > 0);
-  for (const file of stored) {
-    assert.equal(fs.readFileSync(file).subarray(0, 6).toString(), "ETENC1", "identity photos are encrypted at rest");
+  for (const bytes of stored) {
+    assert.equal(bytes.subarray(0, 6).toString(), "ETENC1", "identity photos are encrypted at rest");
   }
   const approve = await state.admin.post("/api/admin/verifications/2", { decision: "approve" });
   assert.equal(approve.status, 200, JSON.stringify(approve.data));
@@ -328,6 +330,9 @@ it("lets an approved provider publish a listing, confirm a booking, earn, and wi
   const created = await state.provider.form("/api/provider/listings", form);
   assert.equal(created.status, 201, JSON.stringify(created.data));
   uploadedImages.push(created.data.listing.image);
+  const served = await new Client().get("/" + created.data.listing.image);
+  assert.equal(served.status, 200, "the uploaded photo is served");
+  assert.equal(served.type, "image/jpeg");
   const accId = created.data.listing.id;
   assert.equal((await new Client().get(`/api/stays/${accId}`)).status, 200, "published");
 

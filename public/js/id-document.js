@@ -5,6 +5,46 @@
   if (!panel) return;
 
   const q = function (sel) { return panel.querySelector(sel); };
+
+  // The website host accepts at most 4.5 MB per upload. When the photos together are bigger,
+  // they are made smaller (as JPEG) before they are sent. Smaller photos are sent unchanged.
+  const UPLOAD_LIMIT = 4 * 1000 * 1000;
+
+  async function shrinkPhoto(photo, maxSide) {
+    try {
+      const bitmap = await createImageBitmap(photo);
+      const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      if (bitmap.close) bitmap.close();
+      const smaller = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.9); });
+      return smaller && smaller.size < photo.size ? smaller : photo;
+    } catch (err) {
+      return photo;
+    }
+  }
+
+  async function fitUpload(data) {
+    const entries = Array.from(data.entries());
+    const size = function () {
+      return entries.reduce(function (sum, entry) { return sum + (entry[1] instanceof Blob ? entry[1].size : 0); }, 0);
+    };
+    if (size() <= UPLOAD_LIMIT) return data;
+    const sides = [2800, 2200, 1700];
+    for (let i = 0; i < sides.length && size() > UPLOAD_LIMIT; i++) {
+      for (const entry of entries) {
+        if (entry[1] instanceof Blob && entry[1].size > 300 * 1000) {
+          const smaller = await shrinkPhoto(entry[1], sides[i]);
+          if (smaller !== entry[1]) entry[1] = new File([smaller], entry[0] + '.jpg', { type: 'image/jpeg' });
+        }
+      }
+    }
+    const fitted = new FormData();
+    entries.forEach(function (entry) { fitted.append(entry[0], entry[1]); });
+    return fitted;
+  }
   const message = q('[data-id-doc-message]');
   const saved = q('[data-id-doc-saved]');
   const savedNotice = q('[data-id-doc-notice]');
@@ -212,7 +252,7 @@
     let response;
     let result;
     try {
-      response = await fetch('/api/id-document/scan', { method: 'POST', body: data });
+      response = await fetch('/api/id-document/scan', { method: 'POST', body: await fitUpload(data) });
       result = await readJson(response);
     } catch (err) {
       showFieldError(photo, photoError, connectionProblem());

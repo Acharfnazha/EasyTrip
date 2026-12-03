@@ -7,6 +7,7 @@ import {
   readImageType,
   imageTypeFromBytes,
   photoShapeProblem,
+  uploads,
 } from "../utils/file.js";
 
 const MAX_SIZE_MB = 2;
@@ -18,14 +19,23 @@ const EXTENSIONS = {
   "image/webp": ".webp",
 };
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, UPLOADS_DIR);
-  },
-  filename: (req, file, cb) => {
-    cb(null, Date.now() + "-" + crypto.randomBytes(6).toString("hex") + EXTENSIONS[file.mimetype]);
-  },
-});
+function newImageName(file) {
+  return Date.now() + "-" + crypto.randomBytes(6).toString("hex") + EXTENSIONS[file.mimetype];
+}
+
+// On disk, multer writes the photo straight into the uploads folder. With the database
+// storage, the photo stays in memory until it is checked, then it is saved in the database.
+const inDatabase = uploads.kind === "database";
+const storage = inDatabase
+  ? multer.memoryStorage()
+  : multer.diskStorage({
+    destination: (req, file, cb) => {
+      cb(null, UPLOADS_DIR);
+    },
+    filename: (req, file, cb) => {
+      cb(null, newImageName(file));
+    },
+  });
 
 function fileFilter(req, file, cb) {
   if (EXTENSIONS[file.mimetype]) return cb(null, true);
@@ -53,6 +63,20 @@ export function uploadImage(req, res, next) {
       return next(error);
     }
     if (!req.file) return next();
+
+    if (inDatabase) {
+      try {
+        if (imageTypeFromBytes(req.file.buffer) !== req.file.mimetype) {
+          return imageError(res, "This file is not a real JPG, PNG or WebP image.");
+        }
+        req.file.filename = newImageName(req.file);
+        await uploads.write(req.file.filename, req.file.buffer);
+        req.file.buffer = null;
+      } catch (saveError) {
+        return next(saveError);
+      }
+      return next();
+    }
 
     try {
       const realType = await readImageType(req.file.path);
