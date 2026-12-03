@@ -72,6 +72,10 @@
 
 .pv-filter { width: auto; min-width: 180px; }
 
+.account-card__title + .pv-money {
+  margin-top: 14px;
+}
+
 .pv-money {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

@@ -185,6 +185,10 @@
   margin-inline: auto;
 }
 
+[data-admin-section] > * + * {
+  margin-top: 20px;
+}
+
 .admin-head {
   display: flex;
   flex-wrap: wrap;
@@ -217,6 +221,10 @@
 .admin-card__title {
   color: var(--et-navy-fg);
   font: 700 18px/1.25 var(--et-display);
+}
+
+.admin-card__title + .admin-filters {
+  margin-top: 16px;
 }
 
 .admin-card__text {
@@ -900,12 +908,14 @@
 }
 
 @media (max-width: 40em) {
-  .admin-app .admin-table-wrap:not(.db-grid-wrap) {
+  .admin-app .admin-table-wrap:not(.db-grid-wrap),
+  [data-account-page="provider"] .admin-table-wrap {
     overflow: visible;
     border: 0;
   }
 
-  .admin-app .admin-table thead {
+  .admin-app .admin-table thead,
+  [data-account-page="provider"] .admin-table thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -914,14 +924,19 @@
   }
 
   .admin-app .admin-table,
+  [data-account-page="provider"] .admin-table,
   .admin-app .admin-table tbody,
+  [data-account-page="provider"] .admin-table tbody,
   .admin-app .admin-table tr,
-  .admin-app .admin-table td {
+  [data-account-page="provider"] .admin-table tr,
+  .admin-app .admin-table td,
+  [data-account-page="provider"] .admin-table td {
     display: block;
     width: 100%;
   }
 
-  .admin-app .admin-table tr {
+  .admin-app .admin-table tr,
+  [data-account-page="provider"] .admin-table tr {
     margin-bottom: 12px;
     padding: 12px 14px;
     border: 1px solid var(--et-line);
@@ -929,18 +944,24 @@
     background: var(--et-surface);
   }
 
-  .admin-app .admin-table tbody tr:hover {
+  .admin-app .admin-table tbody tr:hover,
+  [data-account-page="provider"] .admin-table tbody tr:hover {
     background: var(--et-surface);
   }
 
   .admin-app .admin-table td,
-  .admin-app .admin-table tbody tr:last-child td {
+  [data-account-page="provider"] .admin-table td,
+  .admin-app .admin-table tbody tr:last-child td,
+  [data-account-page="provider"] .admin-table tbody tr:last-child td {
+    min-width: 0;
     padding: 4px 0;
     border: 0;
     text-align: left;
+    overflow-wrap: anywhere;
   }
 
-  .admin-app .admin-table td[data-label]::before {
+  .admin-app .admin-table td[data-label]::before,
+  [data-account-page="provider"] .admin-table td[data-label]::before {
     display: block;
     color: var(--et-muted);
     font-size: 12px;
@@ -950,11 +971,13 @@
     content: attr(data-label);
   }
 
-  .admin-app .admin-table td.credit-amount {
+  .admin-app .admin-table td.credit-amount,
+  [data-account-page="provider"] .admin-table td.credit-amount {
     text-align: left;
   }
 
-  .admin-app .admin-table td.admin-table__actions {
+  .admin-app .admin-table td.admin-table__actions,
+  [data-account-page="provider"] .admin-table td.admin-table__actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -964,12 +987,15 @@
   }
 
   .admin-app .admin-table__actions .admin-btn,
+  [data-account-page="provider"] .admin-table__actions .admin-btn,
   .admin-app .admin-table__actions .admin-btn + .admin-btn,
+  [data-account-page="provider"] .admin-table__actions .admin-btn + .admin-btn,
   .admin-table__actions--wrap .admin-btn {
     margin: 0;
   }
 
-  .admin-app .admin-table__img {
+  .admin-app .admin-table__img,
+  [data-account-page="provider"] .admin-table__img {
     width: 100%;
     height: 140px;
   }
@@ -983,7 +1009,9 @@
   }
 
   .admin-app .admin-table td:first-child,
-  .admin-app .admin-table td.admin-table__actions {
+  [data-account-page="provider"] .admin-table td:first-child,
+  .admin-app .admin-table td.admin-table__actions,
+  [data-account-page="provider"] .admin-table td.admin-table__actions {
     grid-column: 1 / -1;
   }
 }
@@ -1464,10 +1492,9 @@
 .verify-result--not_evaluated { background: light-dark(#fff3e0, #291f0f); color: light-dark(#8a4b00, #f3ac71); }
 .verify-result--info { background: light-dark(#e8f4fa, #18242a); color: light-dark(#02457A, #87c3ff); }
 
-.admin-kpi__note [data-stat] { padding-inline: .28em; }
-.admin-kpi__note [data-stat]:first-child { padding-left: 0; }
 
-.admin-kpi__value[data-stat-money] {
+.admin-kpi__value[data-stat-money],
+.admin-kpi__value[data-fin] {
   font-size: clamp(22px, 2.2vw, 30px);
   overflow-wrap: anywhere;
 }

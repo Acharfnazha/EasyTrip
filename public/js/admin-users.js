@@ -165,7 +165,7 @@
       actions.append(element('span', 'admin-table__sub', 'Your account'));
     }
 
-    tr.append(account, element('td', '', showDate(user.createdAt)), identity,
+    tr.append(account, element('td', 'admin-table__date', showDate(user.createdAt)), identity,
       element('td', 'credit-amount', user.bookings + user.tickets), credit, actions);
     return tr;
   }

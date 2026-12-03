@@ -30,6 +30,11 @@
     if (content !== undefined) el.textContent = content;
     return el;
   }
+  function cellWith(child) {
+    const cell = document.createElement('td');
+    cell.append(child);
+    return cell;
+  }
 
   function show(message, kind) {
     status.textContent = message;
@@ -81,7 +86,7 @@
       actions.append(remove);
     }
     tr.append(
-      element('td', 'admin-table__name', destination.name),
+      cellWith(element('span', 'admin-table__name', destination.name)),
       element('td', '', destination.country),
       element('td', '', SEASONS[destination.season]),
       element('td', 'credit-amount', destination.stays),

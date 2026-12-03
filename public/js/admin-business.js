@@ -26,6 +26,11 @@
     if (text !== undefined && text !== null) el.textContent = text;
     return el;
   }
+  function cellWith(child) {
+    const cell = document.createElement('td');
+    cell.append(child);
+    return cell;
+  }
   function money(amount) {
     return '$' + Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
@@ -63,6 +68,8 @@
     const filters = q('data-biz-filters');
     const status = q('data-biz-status');
     const empty = q('data-biz-empty');
+    const rows = q('data-biz-rows');
+    const tableWrap = rows ? rows.closest('.admin-table-wrap') : null;
     const pageText = q('data-biz-page');
     const prev = q('data-biz-prev');
     const next = q('data-biz-next');
@@ -96,6 +103,7 @@
         return load();
       }
       config.render(items, answer.result);
+      if (tableWrap) tableWrap.hidden = total === 0;
       empty.hidden = total !== 0;
       pageText.textContent = total === 0 ? '' : 'Page ' + page + ' of ' + totalPages + ' · ' + total + ' in total';
       prev.disabled = page <= 1;
@@ -363,7 +371,7 @@
         const who = element('td');
         who.append(element('span', 'admin-table__name', a.actor), element('span', 'admin-table__sub', a.ip || ''));
         tr.append(element('td', '', dateTime(a.createdAt)), who, element('td', '', a.action),
-          element('td', '', (a.targetType || '') + (a.targetId ? ' #' + a.targetId : '')), element('td', 'admin-table__sub', details));
+          element('td', '', (a.targetType || '') + (a.targetId ? ' #' + a.targetId : '')), cellWith(element('span', 'admin-table__sub', details)));
         return tr;
       }));
     }

@@ -407,6 +407,7 @@
       return tr;
     }));
     q('[data-pv-withdrawals-empty]').hidden = result.withdrawals.length > 0;
+    q('[data-pv-withdrawal-rows]').closest('.admin-table-wrap').hidden = result.withdrawals.length === 0;
     q('[data-pv-transaction-rows]').replaceChildren(...result.transactions.map(function (t) {
       const tr = document.createElement('tr');
       const what = element('td');
@@ -420,6 +421,7 @@
       return tr;
     }));
     q('[data-pv-transactions-empty]').hidden = result.transactions.length > 0;
+    q('[data-pv-transaction-rows]').closest('.admin-table-wrap').hidden = result.transactions.length === 0;
   }
 
   withdrawForm.addEventListener('submit', async function (event) {

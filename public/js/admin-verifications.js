@@ -60,6 +60,11 @@
     if (content !== undefined) el.textContent = content;
     return el;
   }
+  function cellWith(child) {
+    const cell = document.createElement('td');
+    cell.append(child);
+    return cell;
+  }
 
   function showDay(iso) {
     return new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -218,7 +223,7 @@
         const tr = element('tr');
         const result = element('td');
         result.append(element('span', 'verify-result verify-result--' + check.result, RESULT_LABELS[check.result] || check.result));
-        tr.append(element('td', '', check.label), result, element('td', 'admin-table__sub', check.detail || ''));
+        tr.append(element('td', '', check.label), result, cellWith(element('span', 'admin-table__sub', check.detail || '')));
         body.append(tr);
       });
       table.append(body);
