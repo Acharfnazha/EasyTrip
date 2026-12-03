@@ -75,3 +75,6 @@ dump*.sql
 # Test coverage reports
 coverage/
 .nyc_output/
+
+# Vercel CLI project link (made by `vercel link`)
+.vercel/

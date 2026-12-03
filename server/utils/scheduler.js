@@ -1,17 +1,20 @@
-import db from "./database.js";
+import db, { isTiDB } from "./database.js";
 import config from "../config.js";
 import { processOutbox } from "./outbox.js";
 import * as Booking from "../models/booking.js";
 import * as Ticket from "../models/ticket.js";
 import * as IdDocument from "../models/id-document.js";
-import { deleteUnusedOlderThan } from "./document-photo.js";
+import { deleteUnusedOlderThan, deleteOldScanPhotos } from "./document-photo.js";
+import { runLater } from "./background.js";
 import { audit } from "./audit.js";
 import * as notices from "./notices.js";
 
 async function withLock(name, work) {
+  // TiDB accepts a wait of 1 second at least; MySQL can answer at once.
+  const wait = (await isTiDB()) ? 1 : 0;
   const connection = await db.getConnection();
   try {
-    const [[{ got }]] = await connection.query("SELECT GET_LOCK(?, 0) AS got", ["easytrip:" + name]);
+    const [[{ got }]] = await connection.query("SELECT GET_LOCK(?, ?) AS got", ["easytrip:" + name, wait]);
     if (!got) return null;
     try {
       return await work();
@@ -100,4 +103,41 @@ export function startScheduler() {
 export function stopScheduler() {
   timers.forEach(clearInterval);
   timers = [];
+}
+
+// Vercel has no server that stays on, so the timers above don't run there. Instead:
+// - every visit starts the due jobs in the background (at most once a minute per instance),
+// - Vercel Cron calls /api/cron/daily once a day for the daily clean-up.
+// GET_LOCK makes sure two instances never run the same job at the same time.
+const EMAILS_EVERY_MS = 60 * 1000;
+const RESERVATIONS_EVERY_MS = 5 * 60 * 1000;
+let lastEmails = 0;
+let lastReservations = 0;
+
+function report(name) {
+  return (error) => console.error(`Scheduled job "${name}" failed (${error.code || error.message}).`);
+}
+
+export function runJobsOnRequests(req, res, next) {
+  const now = Date.now();
+  if (config.schedulerEnabled && now - lastEmails >= EMAILS_EVERY_MS) {
+    lastEmails = now;
+    const reservationsDue = now - lastReservations >= RESERVATIONS_EVERY_MS;
+    if (reservationsDue) lastReservations = now;
+    runLater(async () => {
+      await processOutbox().catch(report("emails"));
+      if (reservationsDue) await runReservationJobs().catch(report("reservations"));
+    });
+  }
+  next();
+}
+
+export async function runDailyJobs() {
+  const result = {};
+  result.emailsSent = await processOutbox();
+  result.reservations = await runReservationJobs();
+  result.retention = await runRetention();
+  deleteOldScanPhotos();
+  lastEmails = lastReservations = Date.now();
+  return result;
 }

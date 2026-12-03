@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import sharp from "sharp";
 import rootDir from "./path.js";
+import { createStore } from "./storage.js";
 
 export const UPLOADS_DIR = path.join(rootDir, "public", "assets", "images", "uploads");
 export const UPLOADS_URL = "assets/images/uploads/";
@@ -9,14 +10,30 @@ export const UPLOADS_URL = "assets/images/uploads/";
 const MAX_PIXELS = 50_000_000;
 const MAX_ASPECT_RATIO = 5;
 
-fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+// The stay photos uploaded by the admin and the providers.
+export const uploads = createStore("uploads", UPLOADS_DIR);
+
+const CONTENT_TYPES = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
 
 export function deleteUploadedImage(imagePath) {
   if (!imagePath || !imagePath.startsWith(UPLOADS_URL)) return;
-  const file = path.join(UPLOADS_DIR, path.basename(imagePath));
-  fs.unlink(file, (error) => {
-    if (error && error.code !== "ENOENT") console.error(error);
-  });
+  uploads.remove(path.basename(imagePath)).catch((error) => console.error(error));
+}
+
+// Sends an uploaded stay photo that is kept in the database (on disk, express.static sends it).
+export async function sendUploadedImage(req, res, next) {
+  const name = path.basename(req.params.name || "");
+  const type = CONTENT_TYPES[path.extname(name).toLowerCase()];
+  if (!type) return next();
+  try {
+    const buffer = await uploads.read(name);
+    if (!buffer) return next();
+    res.set("Content-Type", type);
+    res.set("Cache-Control", "public, max-age=31536000, immutable");
+    res.send(buffer);
+  } catch (error) {
+    next(error);
+  }
 }
 
 export function imageTypeFromBytes(bytes) {

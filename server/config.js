@@ -6,12 +6,33 @@ dotenv.config({ path: path.join(rootDir, ".env"), quiet: true });
 
 const port = Number(process.env.PORT) || 3000;
 
+// Vercel sets VERCEL=1 on its build machines and in its functions. Locally it is not set,
+// so everything below keeps the localhost defaults.
+const onVercel = Boolean(process.env.VERCEL);
+const vercelUrl = (process.env.VERCEL_PROJECT_PRODUCTION_URL || "").trim();
+
+const siteUrl = (process.env.SITE_URL || "").trim().replace(/\/+$/, "")
+  || (onVercel && vercelUrl ? `https://${vercelUrl}` : `http://localhost:${port}`);
+
+// Cloud MySQL services (TiDB Cloud, Aiven...) only accept encrypted connections.
+// DB_SSL=true turns TLS on; it is on by default on Vercel. DB_SSL_CA is only needed
+// when the provider uses its own certificate authority (TiDB Cloud does not).
+function databaseTls() {
+  const setting = (process.env.DB_SSL || "").trim().toLowerCase();
+  const ca = (process.env.DB_SSL_CA || "").replace(/\\n/g, "\n").trim();
+  const wanted = setting ? setting === "true" : onVercel || Boolean(ca);
+  if (!wanted) return undefined;
+  return { minVersion: "TLSv1.2", rejectUnauthorized: true, ...(ca ? { ca } : {}) };
+}
+
 const config = {
   port: port,
 
-  siteUrl: (process.env.SITE_URL || "").trim().replace(/\/+$/, "") || `http://localhost:${port}`,
+  onVercel: onVercel,
 
-  isProduction: process.env.NODE_ENV === "production",
+  siteUrl: siteUrl,
+
+  isProduction: process.env.NODE_ENV === "production" || onVercel,
 
   sessionSecret: process.env.SESSION_SECRET,
 
@@ -21,6 +42,7 @@ const config = {
     user: process.env.DB_USER || "root",
     password: process.env.DB_PASSWORD || "",
     database: process.env.DB_NAME || "easytrip_db",
+    ssl: databaseTls(),
   },
 
   requireVerifiedId: (process.env.REQUIRE_VERIFIED_ID || "true").trim().toLowerCase() !== "false",
@@ -33,7 +55,7 @@ const config = {
   google: {
     clientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),
     clientSecret: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
-    redirectUri: (process.env.GOOGLE_REDIRECT_URI || "").trim() || `http://localhost:${port}/api/auth/google/callback`,
+    redirectUri: (process.env.GOOGLE_REDIRECT_URI || "").trim() || `${siteUrl}/api/auth/google/callback`,
   },
 
   email: {
@@ -61,6 +83,14 @@ const config = {
   },
 
   schedulerEnabled: (process.env.SCHEDULER_ENABLED || "true").trim().toLowerCase() !== "false",
+
+  // Where uploaded photos are kept. "disk": in public/assets/images/uploads and private/ (the
+  // default on your computer). "database": in the stored_files table (the default on Vercel,
+  // whose disk is read-only and is wiped after each request).
+  storageDriver: (process.env.STORAGE_DRIVER || (onVercel ? "database" : "disk")).trim().toLowerCase(),
+
+  // Vercel Cron sends this secret, so nobody else can start the background jobs.
+  cronSecret: (process.env.CRON_SECRET || "").trim(),
 
   invoice: {
     companyName: (process.env.INVOICE_COMPANY_NAME || "EasyTrip").trim(),

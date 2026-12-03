@@ -13,7 +13,10 @@
     "admin": "node server/scripts/admin.js",
     "ocr:templates": "node server/scripts/build-digit-templates.js",
     "reset-users": "node server/scripts/reset-users.js",
-    "models": "node server/scripts/download-models.js"
+    "models": "node server/scripts/download-models.js",
+    "vercel-build": "node server/scripts/vercel-build.js",
+    "cloud-env": "node server/scripts/cloud-env.js",
+    "copy-to-cloud": "node server/scripts/copy-to-cloud.js"
   },
   "engines": {
     "node": ">=20.11"
@@ -21,6 +24,7 @@
   "dependencies": {
     "@tesseract.js-data/ara": "^1.0.0",
     "@tesseract.js-data/eng": "^1.0.0",
+    "@vercel/functions": "^3.12.1",
     "@vladmandic/face-api": "^1.7.15",
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.9",

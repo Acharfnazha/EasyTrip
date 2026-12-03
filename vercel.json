@@ -1,0 +1,29 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run vercel-build",
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api" }
+  ],
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 300,
+      "includeFiles": "{views/**,server/**,ml-models/**,public/assets/images/brand/logo.svg,node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime.so*,node_modules/tesseract.js-core/*.wasm,node_modules/@tesseract.js-data/*/4.0.0_best_int/**}",
+      "excludeFiles": "{node_modules/onnxruntime-node/bin/napi-v6/darwin/**,node_modules/onnxruntime-node/bin/napi-v6/win32/**,node_modules/onnxruntime-node/bin/napi-v6/linux/arm64/**,node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime_providers_*,node_modules/@img/sharp-wasm32/**,node_modules/@img/sharp-win32-*/**,node_modules/@img/sharp-darwin-*/**,node_modules/@vladmandic/**,node_modules/@tesseract.js-data/*/4.0.0/**,node_modules/tesseract.js-core/*.wasm.js,test/**,tools/**,database/**}"
+    }
+  },
+  "crons": [
+    { "path": "/api/cron/daily", "schedule": "0 3 * * *" }
+  ],
+  "headers": [
+    {
+      "source": "/(assets|css|js|vendor)/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "X-Frame-Options", "value": "DENY" }
+      ]
+    }
+  ]
+}
